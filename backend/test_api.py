@@ -87,6 +87,8 @@ def test_line_builders_and_signature():
     assert guide["type"] == "flex"
     diag = build_diagnosis_flex(main.DISEASES["Anthracnose"], 95.5)
     assert "แมนโคเซบ" in str(diag)
+    for item in diag["quickReply"]["items"]:
+        assert len(item["action"]["label"]) <= 20
     diseases_car = build_diseases_carousel(main.DISEASES)
     assert len(diseases_car["contents"]["contents"]) == 6
     seasons_car = build_seasons_carousel(main.SEASONS, main.DISEASES)

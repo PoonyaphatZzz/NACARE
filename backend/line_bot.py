@@ -37,6 +37,8 @@ async def fetch_line_image(message_id: str, access_token: str) -> bytes:
     headers = {"Authorization": f"Bearer {access_token}"}
     async with httpx.AsyncClient(timeout=20.0) as client:
         resp = await client.get(url, headers=headers)
+        if resp.status_code >= 400:
+            print(f"LINE_API_ERROR {resp.status_code}: {resp.text}", flush=True)
         resp.raise_for_status()
         return resp.content
 
@@ -58,6 +60,8 @@ async def reply_line_messages(
             headers=headers,
             content=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
         )
+        if resp.status_code >= 400:
+            print(f"LINE_API_ERROR {resp.status_code}: {resp.text}", flush=True)
         resp.raise_for_status()
 
 
@@ -65,8 +69,8 @@ def default_quick_reply() -> dict[str, Any]:
     """Keep Quick Reply strictly to camera & gallery; Rich Menu handles diseases & seasons."""
     return {
         "items": [
-            {"type": "action", "action": {"type": "camera", "label": "📷 ถ่ายรูปตรวจโรค"}},
-            {"type": "action", "action": {"type": "cameraRoll", "label": "🖼️ เลือกรูปจากเครื่อง"}},
+            {"type": "action", "action": {"type": "camera", "label": "ถ่ายรูปตรวจโรค"}},
+            {"type": "action", "action": {"type": "cameraRoll", "label": "เลือกรูปจากเครื่อง"}},
         ]
     }
 
@@ -163,8 +167,8 @@ def build_diagnosis_flex(disease: dict[str, Any], confidence_pct: float, note: s
 
     quick_items = list(default_quick_reply()["items"])
     if disease.get("dose_per_20l", 0) > 0:
-        quick_items.append({"type": "action", "action": {"type": "message", "label": "🧪 ผสมถัง 200 ลิตรเท่าไหร่?", "text": f"ผสมถัง 200 ลิตรสำหรับ {disease['id']}"}})
-        quick_items.append({"type": "action", "action": {"type": "message", "label": "⏳ ใกล้เก็บลูกแล้วใช้อะไรดี?", "text": "ใกล้เก็บลูกแล้วใช้อะไรดี?"}})
+        quick_items.append({"type": "action", "action": {"type": "message", "label": "ผสมถัง 200 ลิตร", "text": f"ผสมถัง 200 ลิตรสำหรับ {disease['id']}"}})
+        quick_items.append({"type": "action", "action": {"type": "message", "label": "ใกล้เก็บลูกแล้ว", "text": "ใกล้เก็บลูกแล้วใช้อะไรดี?"}})
 
     return {
         "type": "flex",

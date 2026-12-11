@@ -1,0 +1,28 @@
+Dataset/
+Custard Apple dataset/
+backend/.venv/
+backend/.env
+backend/nacare.db
+backend/feedback_images/
+backend/__pycache__/
+.pytest_cache/
+*.pyc
+.DS_Store
+
+Dataset_Clean/**
+!Dataset_Clean/Anthracnose/
+!Dataset_Clean/Anthracnose/Anthracnose1.jpg
+!Dataset_Clean/Blank Canker/
+!Dataset_Clean/Blank Canker/BlankCanker1.jpg
+!Dataset_Clean/Diplodia Rot/
+!Dataset_Clean/Diplodia Rot/DiplodiaRot1.jpg
+!Dataset_Clean/Leaf spot on Leaves/
+!Dataset_Clean/Leaf spot on Leaves/LeafspotLeaf1.jpg
+!Dataset_Clean/Leaf spot on fruit/
+!Dataset_Clean/Leaf spot on fruit/Leafspotfruit1.jpg
+!Dataset_Clean/Mealy Bug/
+!Dataset_Clean/Mealy Bug/MealyBug1.jpg
+!Dataset_Clean/Healthy_Fruit/
+!Dataset_Clean/Healthy_Fruit/custardapple_005_jpg.rf.o646K2CmFJAtvyNPsMKR.jpg
+!Dataset_Clean/Healthy_Leaves/
+!Dataset_Clean/Healthy_Leaves/IMG20241123163235.jpg

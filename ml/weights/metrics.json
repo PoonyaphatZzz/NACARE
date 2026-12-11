@@ -1,0 +1,19 @@
+{
+  "arch": "mobilenet_v3_large",
+  "train_count": 2542,
+  "val_count": 504,
+  "test_count": 348,
+  "best_val_acc": 0.9901,
+  "test_acc": 0.9914,
+  "per_class_test_acc": {
+    "Anthracnose": 1.0,
+    "Blank Canker": 1.0,
+    "Diplodia Rot": 1.0,
+    "Healthy_Fruit": 0.9737,
+    "Healthy_Leaves": 1.0,
+    "Leaf spot on Leaves": 0.973,
+    "Leaf spot on fruit": 0.9545,
+    "Mealy Bug": 1.0
+  },
+  "elapsed_sec": 354.8
+}

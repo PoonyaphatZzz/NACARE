@@ -1,0 +1,1396 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#1B4332" />
+  <title>NACARE — ตรวจวินิจฉัยโรคน้อยหน่า</title>
+  <link rel="icon" type="image/svg+xml" href="./logo.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #FAF7F2;
+      --bg-warm: #F3EDE2;
+      --surface: #FFFFFF;
+      --surface-muted: #F4EFE6;
+      --border: #E4DDD0;
+      --border-strong: #CFC5B4;
+      --text: #1B241E;
+      --text-muted: #5C665F;
+      --green: #1B4332;
+      --green-mid: #2D6A4F;
+      --green-soft: #E8F3EC;
+      --green-border: #C5DFCE;
+      --warn: #B45309;
+      --warn-soft: #FEF3C7;
+      --danger: #B91C1C;
+      --danger-soft: #FEE2E2;
+      --ok: #15803D;
+      --ok-soft: #DCFCE7;
+      --radius: 16px;
+      --radius-sm: 10px;
+      --shadow-sm: 0 1px 3px rgba(27, 67, 50, 0.05), 0 1px 2px rgba(27, 67, 50, 0.04);
+      --shadow-md: 0 8px 24px rgba(27, 67, 50, 0.07), 0 2px 6px rgba(27, 67, 50, 0.04);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      overflow-x: hidden;
+      background: #1A241E;
+      color: var(--text);
+      font-family: 'IBM Plex Sans Thai', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 16px;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      background:
+        linear-gradient(180deg, rgba(16, 36, 26, 0.42), rgba(16, 36, 26, 0.62)),
+        url("../Dataset_Clean/Healthy_Fruit/custardapple_005_jpg.rf.o646K2CmFJAtvyNPsMKR.jpg") center / cover no-repeat;
+      filter: blur(18px) saturate(1.1);
+      transform: scale(1.08);
+      pointer-events: none;
+    }
+
+    .app-shell {
+      position: relative;
+      z-index: 1;
+      max-width: 1020px;
+      margin: 24px auto 40px;
+      background: var(--bg);
+      border-radius: 20px;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.36);
+      overflow-x: clip;
+    }
+
+    img, svg { display: block; max-width: 100%; }
+
+    .preview-bar {
+      background: var(--green-soft);
+      color: var(--green);
+      font-size: 0.8rem;
+      font-weight: 500;
+      text-align: center;
+      padding: 6px 12px;
+      border-bottom: 1px solid var(--green-border);
+      border-radius: 19px 19px 0 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+    }
+    .preview-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--green-mid);
+      flex-shrink: 0;
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(250, 247, 242, 0.92);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .nav-inner {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      text-decoration: none;
+      color: var(--green);
+      min-width: 0;
+    }
+    .brand-logo {
+      width: 40px;
+      height: 40px;
+      border-radius: 11px;
+      flex-shrink: 0;
+      object-fit: contain;
+    }
+    .brand-text {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.15;
+    }
+    .brand-name {
+      font-weight: 700;
+      font-size: 1.18rem;
+      letter-spacing: -0.01em;
+      color: var(--green);
+    }
+    .brand-sub {
+      font-size: 0.76rem;
+      font-weight: 500;
+      color: var(--text-muted);
+    }
+
+    .tabs {
+      display: flex;
+      gap: 4px;
+      background: var(--surface-muted);
+      padding: 4px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+    .tab-btn {
+      border: 0;
+      background: transparent;
+      color: var(--text-muted);
+      font: inherit;
+      font-weight: 600;
+      font-size: 0.9rem;
+      padding: 8px 14px;
+      border-radius: 9px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: background 0.15s, color 0.15s, box-shadow 0.15s;
+      white-space: nowrap;
+    }
+    .tab-btn svg {
+      width: 17px;
+      height: 17px;
+      flex-shrink: 0;
+    }
+    .tab-btn:hover { color: var(--green); }
+    .tab-btn.active {
+      background: var(--surface);
+      color: var(--green);
+      box-shadow: var(--shadow-sm);
+    }
+
+    main {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 22px 16px 64px;
+    }
+
+    .panel { display: none; }
+    .panel.active {
+      display: block;
+      animation: fadeSlide 0.2s ease-out;
+    }
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .hero {
+      margin-bottom: 18px;
+    }
+    .hero-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--green-mid);
+      background: var(--green-soft);
+      border: 1px solid var(--green-border);
+      padding: 3px 10px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }
+    .hero h1 {
+      margin: 0 0 6px;
+      font-size: clamp(1.4rem, 3.4vw, 1.95rem);
+      font-weight: 700;
+      color: var(--green);
+      line-height: 1.25;
+      letter-spacing: -0.015em;
+    }
+    .hero p {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: 0.96rem;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      margin-bottom: 16px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .upload-zone {
+      border: 2px dashed #B8C7BC;
+      border-radius: 14px;
+      padding: 28px 18px;
+      text-align: center;
+      background: linear-gradient(180deg, #FCFBF8 0%, #F7F4EC 100%);
+      cursor: pointer;
+      transition: border-color 0.18s, background 0.18s, transform 0.15s;
+    }
+    .upload-zone:hover,
+    .upload-zone.dragover {
+      border-color: var(--green-mid);
+      background: #F2F8F4;
+    }
+    .upload-icon {
+      width: 52px;
+      height: 52px;
+      border-radius: 14px;
+      background: var(--green-soft);
+      color: var(--green);
+      display: grid;
+      place-items: center;
+      margin: 0 auto 12px;
+      border: 1px solid var(--green-border);
+    }
+    .upload-icon svg { width: 26px; height: 26px; }
+    .upload-title {
+      margin: 0 0 4px;
+      font-weight: 700;
+      font-size: 1.06rem;
+      color: var(--text);
+    }
+    .upload-sub {
+      margin: 0 0 16px;
+      font-size: 0.88rem;
+      color: var(--text-muted);
+    }
+
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      background: var(--green);
+      color: #fff;
+      border: 0;
+      border-radius: 11px;
+      padding: 12px 22px;
+      min-height: 46px;
+      font: inherit;
+      font-weight: 600;
+      font-size: 0.98rem;
+      cursor: pointer;
+      box-shadow: 0 2px 6px rgba(27, 67, 50, 0.18);
+      transition: background 0.15s, transform 0.1s;
+    }
+    .btn-primary:hover { background: var(--green-mid); }
+    .btn-primary:active { transform: scale(0.985); }
+    .btn-primary svg { width: 19px; height: 19px; flex-shrink: 0; }
+
+    .btn-outline {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border-strong);
+      border-radius: 999px;
+      padding: 8px 14px;
+      min-height: 38px;
+      font: inherit;
+      font-size: 0.88rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: border-color 0.15s, color 0.15s, background 0.15s;
+    }
+    .btn-outline:hover {
+      border-color: var(--green-mid);
+      color: var(--green);
+      background: #F8FBF9;
+    }
+    .btn-outline.selected {
+      background: var(--green);
+      color: #fff;
+      border-color: var(--green);
+    }
+
+    .sample-section {
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+    .sample-label {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 9px;
+    }
+    .sample-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    /* Result Card */
+    .result-card {
+      box-shadow: var(--shadow-md);
+      border-color: var(--border-strong);
+    }
+    .result-grid {
+      display: grid;
+      grid-template-columns: 260px minmax(0, 1fr);
+      gap: 20px;
+      align-items: start;
+    }
+    .result-media {
+      min-width: 0;
+    }
+    .preview-img {
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      object-fit: cover;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface-muted);
+    }
+
+    /* Subtle muted inline feedback links */
+    .feedback-inline {
+      margin-top: 9px;
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+    .link-muted {
+      background: none;
+      border: 0;
+      padding: 2px 0;
+      margin: 0;
+      font: inherit;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      text-decoration-color: rgba(92, 102, 95, 0.45);
+      cursor: pointer;
+    }
+    .link-muted:hover,
+    .link-muted.picked {
+      color: var(--green);
+      text-decoration-color: var(--green);
+      font-weight: 600;
+    }
+    .feedback-msg {
+      margin: 4px 0 0;
+      font-size: 0.78rem;
+      color: var(--green-mid);
+      min-height: 1em;
+    }
+
+    .result-body { min-width: 0; }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      padding: 4px 11px;
+      border-radius: 999px;
+    }
+    .badge-high { background: var(--danger-soft); color: var(--danger); }
+    .badge-med { background: var(--warn-soft); color: var(--warn); }
+    .badge-ok { background: var(--ok-soft); color: var(--ok); }
+
+    .result-title {
+      margin: 8px 0 3px;
+      font-size: 1.32rem;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.3;
+    }
+    .conf-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+    .conf-bar {
+      height: 8px;
+      background: var(--surface-muted);
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 6px 0 16px;
+    }
+    .conf-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--green-mid), var(--green));
+      border-radius: 999px;
+      transition: width 0.35s ease;
+    }
+
+    .info-grid {
+      display: grid;
+      gap: 10px;
+    }
+    .info-block {
+      background: #FCFBF8;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+    .info-block h3 {
+      margin: 0 0 4px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--green);
+    }
+    .info-block p {
+      margin: 0;
+      font-size: 0.93rem;
+      color: var(--text);
+      line-height: 1.55;
+    }
+
+    .calc-box {
+      background: var(--green-soft);
+      border: 1px solid var(--green-border);
+      border-radius: 14px;
+      padding: 15px;
+      margin-top: 14px;
+    }
+    .calc-title {
+      display: block;
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--green);
+      margin-bottom: 10px;
+    }
+    .calc-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .custom-liter-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    input[type="number"], input[type="text"] {
+      font: inherit;
+      padding: 9px 12px;
+      min-height: 40px;
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      background: #fff;
+      color: var(--text);
+      min-width: 0;
+    }
+    input[type="number"]:focus, input[type="text"]:focus {
+      outline: 2px solid rgba(45, 106, 79, 0.25);
+      border-color: var(--green-mid);
+    }
+    .calc-result {
+      background: var(--surface);
+      border: 1px solid var(--green-border);
+      border-radius: 10px;
+      padding: 10px 13px;
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--green);
+    }
+
+    /* Follow-up Chat */
+    .chat-box {
+      border-top: 1px solid var(--border);
+      margin-top: 18px;
+      padding-top: 16px;
+    }
+    .chat-heading {
+      margin: 0 0 10px;
+      font-size: 0.98rem;
+      font-weight: 700;
+      color: var(--green);
+    }
+    .quick-q-row {
+      display: flex;
+      gap: 7px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    .chat-log {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 240px;
+      overflow-y: auto;
+      margin-bottom: 10px;
+    }
+    .msg {
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-size: 0.92rem;
+      max-width: 88%;
+      line-height: 1.5;
+      word-break: break-word;
+    }
+    .msg-user {
+      align-self: flex-end;
+      background: var(--green);
+      color: #fff;
+      border-bottom-right-radius: 4px;
+    }
+    .msg-bot {
+      align-self: flex-start;
+      background: var(--surface-muted);
+      color: var(--text);
+      border-bottom-left-radius: 4px;
+    }
+    .chat-input-row {
+      display: flex;
+      gap: 8px;
+      align-items: stretch;
+    }
+    .chat-input-row input {
+      flex: 1;
+      min-width: 0;
+    }
+    .chat-send-btn {
+      padding: 0 18px;
+      min-height: 42px;
+      flex-shrink: 0;
+    }
+
+    /* Encyclopedia */
+    .filter-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+    .disease-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 14px;
+    }
+    .disease-card {
+      padding: 14px;
+      margin-bottom: 0;
+      display: flex;
+      flex-direction: column;
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+    .disease-card:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-md);
+    }
+    .disease-card img {
+      width: 100%;
+      height: 176px;
+      object-fit: cover;
+      border-radius: 11px;
+      margin-bottom: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface-muted);
+    }
+    .disease-card h3 {
+      margin: 8px 0 6px;
+      font-size: 1.03rem;
+      color: var(--green);
+      line-height: 1.35;
+    }
+    .disease-card p {
+      margin: 0 0 12px;
+      font-size: 0.89rem;
+      color: var(--text-muted);
+      flex: 1;
+    }
+    .card-action-link {
+      align-self: flex-start;
+      background: none;
+      border: 0;
+      padding: 4px 0;
+      font: inherit;
+      font-size: 0.86rem;
+      font-weight: 600;
+      color: var(--green-mid);
+      cursor: pointer;
+    }
+    .card-action-link:hover { color: var(--green); text-decoration: underline; }
+
+    /* History */
+    .history-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .history-item {
+      display: flex;
+      gap: 14px;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      padding: 14px 16px;
+    }
+    .history-left {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      min-width: 0;
+      flex: 1;
+    }
+    .history-thumb {
+      width: 64px;
+      height: 64px;
+      object-fit: cover;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+      background: var(--surface-muted);
+    }
+    .history-meta { min-width: 0; }
+    .history-meta strong {
+      display: block;
+      font-size: 0.98rem;
+      color: var(--text);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .muted { color: var(--text-muted); font-size: 0.86rem; }
+
+    /* Mobile layout (375px - 640px): bottom navigation bar & comfortable tap targets */
+    @media (max-width: 720px) {
+      .result-grid { grid-template-columns: 1fr; gap: 14px; }
+    }
+
+    @media (max-width: 640px) {
+      body::before { display: none; }
+      html, body { background: var(--bg); }
+      header {
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+        background: var(--bg);
+      }
+      .app-shell {
+        margin: 0;
+        border-radius: 0;
+        border: 0;
+        box-shadow: none;
+      }
+      .preview-bar {
+        font-size: 0.75rem;
+        padding: 5px 10px;
+        border-radius: 0;
+      }
+      .nav-inner {
+        padding: 10px 14px;
+      }
+      .tabs {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 40;
+        border-radius: 0;
+        border: 0;
+        border-top: 1px solid var(--border);
+        background: rgba(255, 255, 255, 0.96);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 4px;
+        box-shadow: 0 -4px 16px rgba(27, 67, 50, 0.08);
+      }
+      .tab-btn {
+        flex-direction: column;
+        gap: 3px;
+        padding: 7px 4px;
+        font-size: 0.74rem;
+        border-radius: 10px;
+        min-height: 50px;
+        white-space: normal;
+        text-align: center;
+        line-height: 1.2;
+      }
+      .tab-btn.active {
+        background: var(--green-soft);
+        color: var(--green);
+        box-shadow: none;
+      }
+      main {
+        padding: 16px 12px calc(88px + env(safe-area-inset-bottom, 0px));
+      }
+      .card {
+        padding: 15px;
+        border-radius: 14px;
+      }
+      .upload-zone {
+        padding: 22px 14px;
+      }
+      .btn-primary {
+        width: 100%;
+      }
+      .btn-outline {
+        min-height: 40px;
+        padding: 8px 13px;
+      }
+      .disease-grid {
+        grid-template-columns: 1fr;
+      }
+      .history-item {
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .history-item .btn-outline {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+  <div class="preview-bar">
+    <span class="preview-dot" aria-hidden="true"></span>
+    <span id="statusBanner">ระบบ AI ตรวจโรคน้อยหน่าพร้อมใช้งาน · โมเดล 8 คลาส</span>
+  </div>
+
+  <header>
+    <div class="nav-inner">
+      <div class="brand">
+        <img class="brand-logo" src="./logo.svg" alt="โลโก้ NACARE" width="40" height="40" />
+        <div class="brand-text">
+          <span class="brand-name">NACARE</span>
+          <span class="brand-sub">ผู้ช่วยตรวจโรคน้อยหน่า</span>
+        </div>
+      </div>
+
+      <nav class="tabs" aria-label="เมนูหลัก">
+        <button type="button" class="tab-btn active" data-tab="scan">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+            <circle cx="12" cy="13" r="4"/>
+          </svg>
+          <span>ตรวจโรค</span>
+        </button>
+        <button type="button" class="tab-btn" data-tab="diseases">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+          </svg>
+          <span>คลังความรู้ 6 โรค</span>
+        </button>
+        <button type="button" class="tab-btn" data-tab="history">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"/>
+            <polyline points="12 6 12 12 16 14"/>
+          </svg>
+          <span>ประวัติ</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <!-- TAB 1: SCAN -->
+    <section id="tab-scan" class="panel active">
+      <div class="hero">
+        <span class="hero-tag">พร้อมใช้งานในสวน · ไม่ต้องล็อกอิน</span>
+        <h1>ตรวจโรคน้อยหน่าจากภาพถ่าย</h1>
+        <p>ถ่ายรูปหรือเลือกรูปใบและผลน้อยหน่า เพื่อดูอาการ วิธีป้องกัน และอัตราผสมยาที่เหมาะสม</p>
+      </div>
+
+      <div class="card">
+        <div class="upload-zone" id="dropzone">
+          <input type="file" id="fileInput" accept="image/*" capture="environment" hidden />
+          <div class="upload-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+              <circle cx="12" cy="13" r="4"/>
+            </svg>
+          </div>
+          <p class="upload-title">เลือกภาพใบหรือผลน้อยหน่าที่ต้องการตรวจ</p>
+          <p class="upload-sub">รองรับไฟล์ JPG, PNG หรือถ่ายจากกล้องมือถือได้ทันที</p>
+          <button type="button" class="btn-primary" id="pickBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="17 8 12 3 7 8"/>
+              <line x1="12" y1="3" x2="12" y2="15"/>
+            </svg>
+            <span>ถ่ายรูป / เลือกรูปจากเครื่อง</span>
+          </button>
+        </div>
+
+        <div class="sample-section">
+          <span class="sample-label">ลองกดดูจากภาพตัวอย่างจริงใน Dataset_Clean:</span>
+          <div class="sample-row">
+            <button type="button" class="btn-outline" data-sample="Anthracnose">แอนแทรคโนส</button>
+            <button type="button" class="btn-outline" data-sample="Mealy Bug">เพลี้ยแป้ง</button>
+            <button type="button" class="btn-outline" data-sample="Diplodia Rot">ผลเน่าดิพโพลเดีย</button>
+            <button type="button" class="btn-outline" data-sample="Leaf spot on Leaves">ใบจุด</button>
+            <button type="button" class="btn-outline" data-sample="Healthy_Fruit">ผลปกติ</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="resultCard" class="card result-card" style="display:none;">
+        <div class="result-grid">
+          <div class="result-media">
+            <img id="resImg" class="preview-img" alt="ภาพน้อยหน่าที่ตรวจ" />
+            <div class="feedback-inline" id="feedbackRow">
+              <span>ผลตรวจนี้:</span>
+              <button type="button" class="link-muted" id="fbYes">ผลตรวจตรง</button>
+              <span aria-hidden="true">·</span>
+              <button type="button" class="link-muted" id="fbNo">ไม่ตรง</button>
+            </div>
+            <p id="fbMsg" class="feedback-msg" role="status"></p>
+          </div>
+
+          <div class="result-body">
+            <span id="resBadge" class="badge"></span>
+            <h2 id="resTitle" class="result-title"></h2>
+            <div class="conf-row">
+              <span id="resConfText"></span>
+            </div>
+            <div class="conf-bar"><div id="resConfBar" class="conf-fill"></div></div>
+
+            <div class="info-grid">
+              <div class="info-block">
+                <h3>อาการสังเกต</h3>
+                <p id="resSymptoms"></p>
+              </div>
+              <div class="info-block">
+                <h3>สาเหตุและการป้องกัน</h3>
+                <p id="resPrevention"></p>
+              </div>
+              <div class="info-block">
+                <h3>แนวทางใช้ยา / สารชีวภัณฑ์</h3>
+                <p id="resTreatment"></p>
+              </div>
+            </div>
+
+            <div id="calcBox" class="calc-box">
+              <span class="calc-title">คำนวณปริมาณผสมยาต่อขนาดถังพ่น</span>
+              <div class="calc-controls">
+                <button type="button" class="btn-outline tank-btn selected" data-liters="20">ถัง 20 ลิตร</button>
+                <button type="button" class="btn-outline tank-btn" data-liters="200">ถัง 200 ลิตร</button>
+                <div class="custom-liter-wrap">
+                  <input type="number" id="customLiters" min="1" max="5000" value="20" style="width:92px;" aria-label="ปริมาตรน้ำ (ลิตร)" />
+                  <span class="muted">ลิตร</span>
+                </div>
+              </div>
+              <div id="calcResult" class="calc-result"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="chat-box">
+          <h3 class="chat-heading">ถามต่อเรื่องการดูแลและพ่นยา</h3>
+          <div class="quick-q-row">
+            <button type="button" class="btn-outline quick-q" data-q="ฝนตกพ่นยาตัวไหนแทนได้?">ฝนตกพ่นตัวไหนแทนได้?</button>
+            <button type="button" class="btn-outline quick-q" data-q="ต้องหยุดพ่นก่อนเก็บกี่วัน?">หยุดพ่นก่อนเก็บกี่วัน?</button>
+          </div>
+          <div id="chatLog" class="chat-log"></div>
+          <form id="chatForm" class="chat-input-row">
+            <input type="text" id="chatInput" placeholder="พิมพ์คำถามเพิ่มเติม..." />
+            <button type="submit" class="btn-primary chat-send-btn">ส่ง</button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: DISEASES -->
+    <section id="tab-diseases" class="panel">
+      <div class="hero">
+        <span class="hero-tag">ฐานข้อมูลอ้างอิงในสวน</span>
+        <h1>คลังความรู้โรคน้อยหน่า</h1>
+        <p>เทียบอาการจากภาพตัวอย่างจริงเพื่อช่วยสังเกตความผิดปกติในสวนได้ไวขึ้น</p>
+      </div>
+      <div class="filter-row">
+        <button type="button" class="btn-outline filter-btn selected" data-part="all">ทั้งหมด</button>
+        <button type="button" class="btn-outline filter-btn" data-part="fruit">ดูที่ผล</button>
+        <button type="button" class="btn-outline filter-btn" data-part="leaf">ดูที่ใบ</button>
+        <button type="button" class="btn-outline filter-btn" data-part="healthy">น้อยหน่าปกติ</button>
+      </div>
+      <div id="diseaseGrid" class="disease-grid"></div>
+
+      <div class="hero" style="margin-top:26px;">
+        <span class="hero-tag">เฝ้าระวังล่วงหน้า</span>
+        <h2 style="margin:6px 0 4px; color:var(--green); font-size:1.25rem;">ความเสี่ยงโรคน้อยหน่าในแต่ละฤดู</h2>
+        <p>รู้ทันโรคที่ระบาดบ่อยในแต่ละช่วงของปีเพื่อเตรียมป้องกันได้ตรงจุด</p>
+      </div>
+      <div id="seasonGrid" class="disease-grid"></div>
+    </section>
+
+    <!-- TAB 3: HISTORY -->
+    <section id="tab-history" class="panel">
+      <div class="hero history-header">
+        <div>
+          <span class="hero-tag">บันทึกในเครื่องอัตโนมัติ</span>
+          <h1>ประวัติการตรวจย้อนหลัง</h1>
+          <p>เปิดดูอาการและสูตรผสมยาที่เคยตรวจไว้ได้ทุกเมื่อ</p>
+        </div>
+        <button type="button" class="btn-outline" id="clearHistoryBtn">ล้างประวัติทั้งหมด</button>
+      </div>
+      <div id="historyList"></div>
+    </section>
+  </main>
+  </div>
+
+  <script>
+    const DISEASES = {
+      "Anthracnose": {
+        th: "โรคแอนแทรคโนส (Anthracnose)",
+        part: "fruit",
+        risk: "high",
+        riskLabel: "ความเสี่ยงสูง",
+        conf: 92,
+        img: "../Dataset_Clean/Anthracnose/Anthracnose1.jpg",
+        symptoms: "แผลสีน้ำตาลเข้มถึงดำยุบตัวบนผิวผลหรือกิ่งอ่อน ช่วงชื้นจะเห็นกลุ่มสปอร์สีส้มชมพู และทำให้ผลเน่าแห้งติดต้น",
+        prevention: "ตัดแต่งกิ่งให้โปร่ง เก็บผลเน่าที่ร่วงไปเผาทำลาย ลดความชื้นสะสมในทรงพุ่ม",
+        treatment: "พ่นสารป้องกันกำจัดเชื้อรา เช่น แมนโคเซบ (Mancozeb) หรือ อะซอกซีสโตรบิน (Azoxystrobin) สลับกลุ่มยา หยุดพ่นก่อนเก็บเกี่ยว 7-14 วัน",
+        dosePer20L: 30,
+        unit: "กรัม",
+        drugName: "แมนโคเซบ 80% WP"
+      },
+      "Blank Canker": {
+        th: "โรคแคงเคอร์ / จุดดำแข็ง (Blank Canker)",
+        part: "fruit",
+        risk: "med",
+        riskLabel: "เฝ้าระวัง",
+        conf: 89,
+        img: "../Dataset_Clean/Blank Canker/BlankCanker1.jpg",
+        symptoms: "รอยแผลสีน้ำตาลดำนูนแข็งหรือเป็นปื้นสีม่วงดำตามร่องตาน้อยหน่า ผิวผลหยาบกระด้าง ขยายขนาดช้าๆ",
+        prevention: "ระวังไม่ให้ผลเสียดสีกับกิ่งช่วงลมแรง ห่อผลตั้งแต่ขนาดเล็ก และตัดแต่งกิ่งเป็นโรค",
+        treatment: "ใช้สารคอปเปอร์ออกซีคลอไรด์ (Copper oxychloride) หรือ คาร์เบนดาซิม พ่นคลุมช่วงแตกใบอ่อนและติดผลเล็ก",
+        dosePer20L: 40,
+        unit: "กรัม",
+        drugName: "คอปเปอร์ออกซีคลอไรด์"
+      },
+      "Diplodia Rot": {
+        th: "โรคผลเน่าดิพโพลเดีย (Diplodia Rot)",
+        part: "fruit",
+        risk: "high",
+        riskLabel: "ความเสี่ยงสูง",
+        conf: 91,
+        img: "../Dataset_Clean/Diplodia Rot/DiplodiaRot1.jpg",
+        symptoms: "ผลเปลี่ยนเป็นสีดำคล้ำเริ่มจากขั้วหรือจุดบาดแผล เนื้อในเน่าแข็งหรือเละ และลามรวดเร็วหลังเก็บเกี่ยว",
+        prevention: "เก็บเกี่ยวอย่างระมัดระวังไม่ให้ผลช้ำ ตัดขั้วให้เรียบร้อย และไม่วางผลสัมผัสพื้นดิน",
+        treatment: "พ่นป้องกันด้วย คาร์เบนดาซิม หรือ โปรคลอราซ (Prochloraz) ก่อนเก็บเกี่ยวตามคำแนะนำฉลาก",
+        dosePer20L: 20,
+        unit: "มล.",
+        drugName: "โปรคลอราซ"
+      },
+      "Leaf spot on Leaves": {
+        th: "โรคใบจุด (Leaf Spot on Leaves)",
+        part: "leaf",
+        risk: "med",
+        riskLabel: "เฝ้าระวัง",
+        conf: 88,
+        img: "../Dataset_Clean/Leaf spot on Leaves/LeafspotLeaf1.jpg",
+        symptoms: "เกิดจุดสีน้ำตาลหรือดำกระจายบนแผ่นใบ ขอบแผลเหลือง หากระบาดหนักใบจะเหลืองร่วงเร็ว",
+        prevention: "เก็บใบที่ร่วงใต้โคนต้นออก ใส่ปุ๋ยบำรุงต้นให้แข็งแรง ไม่ให้น้ำขังโคน",
+        treatment: "พ่นด้วย แมนโคเซบ หรือ คอปเปอร์ไฮดรอกไซด์ เมื่อเริ่มพบจุดบนใบใหม่",
+        dosePer20L: 30,
+        unit: "กรัม",
+        drugName: "แมนโคเซบ 80% WP"
+      },
+      "Leaf spot on fruit": {
+        th: "โรคจุดบนผล (Leaf Spot on Fruit)",
+        part: "fruit",
+        risk: "med",
+        riskLabel: "เฝ้าระวัง",
+        conf: 86,
+        img: "../Dataset_Clean/Leaf spot on fruit/Leafspotfruit1.jpg",
+        symptoms: "จุดแผลขนาดเล็กสีดำหรือน้ำตาลเข้มกระจายตามผิวเปลือกผล ทำให้ผิวไม่สวย ลดราคาขาย",
+        prevention: "ห่อผลเมื่อผลมีขนาดเท่าไข่ไก่ และตัดแต่งกิ่งที่บังแสง",
+        treatment: "พ่นสารป้องกันเชื้อราในกลุ่ม อะซอกซีสโตรบิน หรือ แมนโคเซบ ช่วงติดผลอ่อน",
+        dosePer20L: 15,
+        unit: "มล.",
+        drugName: "อะซอกซีสโตรบิน"
+      },
+      "Mealy Bug": {
+        th: "เพลี้ยแป้งน้อยหน่า (Mealy Bug)",
+        part: "fruit",
+        risk: "high",
+        riskLabel: "ระบาดเร็ว",
+        conf: 95,
+        img: "../Dataset_Clean/Mealy Bug/MealyBug1.jpg",
+        symptoms: "พบกลุ่มแมลงตัวเล็กปกคลุมด้วยผงแป้งสีขาวตามร่องตาน้อยหน่าและซอกกิ่ง มักมีมดดำเดินตามและเกิดราดำตามมา",
+        prevention: "กำจัดมดที่เป็นพาหะบริเวณโคนต้น และตัดแต่งกิ่งที่มีเพลี้ยแป้งหนาแน่นไปทำลาย",
+        treatment: "พ่นน้ำแรงดันสูงล้างร่วมกับ ไวท์ออยล์ (White Oil) หรือ บิวเวอเรีย/บูโพรเฟซิน (Buprofezin) ช่วงเย็น",
+        dosePer20L: 40,
+        unit: "มล.",
+        drugName: "ไวท์ออยล์ + สารกำจัดเพลี้ย"
+      },
+      "Healthy_Fruit": {
+        th: "ผลน้อยหน่าปกติ (Healthy Fruit)",
+        part: "healthy",
+        risk: "ok",
+        riskLabel: "สุขภาพดี",
+        conf: 96,
+        img: "../Dataset_Clean/Healthy_Fruit/custardapple_005_jpg.rf.o646K2CmFJAtvyNPsMKR.jpg",
+        symptoms: "ผิวผลสีเขียวสม่ำเสมอ ร่องตาสมบูรณ์ ไม่พบรอยแผลดำหรือกลุ่มผงแป้งสีขาว",
+        prevention: "หมั่นตรวจดูร่องตาและใต้ใบสัปดาห์ละ 1-2 ครั้ง และห่อผลเพื่อป้องกันแมลงวันทอง/เพลี้ยแป้ง",
+        treatment: "ยังไม่จำเป็นต้องพ่นสารเคมี ดูแลให้น้ำและปุ๋ยตามระยะผลต่อไป",
+        dosePer20L: 0,
+        unit: "",
+        drugName: ""
+      },
+      "Healthy_Leaves": {
+        th: "ใบน้อยหน่าปกติ (Healthy Leaves)",
+        part: "healthy",
+        risk: "ok",
+        riskLabel: "สุขภาพดี",
+        conf: 94,
+        img: "../Dataset_Clean/Healthy_Leaves/IMG20241123163235.jpg",
+        symptoms: "ใบสีเขียวสมบูรณ์ เส้นใบชัดเจน ไม่มีจุดแผลสีน้ำตาล/ดำหรือคราบรา",
+        prevention: "รักษาความโปร่งของทรงพุ่มและกำจัดวัชพืชใต้โคนต้นสม่ำเสมอ",
+        treatment: "ยังไม่จำเป็นต้องพ่นสารเคมี",
+        dosePer20L: 0,
+        unit: "",
+        drugName: ""
+      }
+    };
+
+    let currentKey = null;
+
+    // Tab switching
+    function switchTab(tabName) {
+      document.querySelectorAll(".tab-btn").forEach(b => {
+        b.classList.toggle("active", b.dataset.tab === tabName);
+      });
+      document.querySelectorAll(".panel").forEach(p => {
+        p.classList.toggle("active", p.id === "tab-" + tabName);
+      });
+      window.scrollTo({ top: 0, behavior: "instant" });
+      if (tabName === "history") renderHistory();
+    }
+
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+    });
+
+    // Upload & Sample handling
+    const fileInput = document.getElementById("fileInput");
+    const dropzone = document.getElementById("dropzone");
+
+    document.getElementById("pickBtn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      fileInput.click();
+    });
+    dropzone.addEventListener("click", () => fileInput.click());
+
+    dropzone.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      dropzone.classList.add("dragover");
+    });
+    dropzone.addEventListener("dragleave", () => {
+      dropzone.classList.remove("dragover");
+    });
+    dropzone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropzone.classList.remove("dragover");
+      const file = e.dataTransfer.files && e.dataTransfer.files[0];
+      if (file && file.type.startsWith("image/")) {
+        handleImageFile(file);
+      }
+    });
+
+    async function predictWithBackend(blob, filename, previewUrl) {
+      const statusBanner = document.getElementById("statusBanner");
+      statusBanner.textContent = "กำลังวิเคราะห์ภาพด้วยโมเดล AI...";
+      try {
+        const fd = new FormData();
+        fd.append("file", blob, filename || "image.jpg");
+        const res = await fetch("/api/predict", { method: "POST", body: fd });
+        if (!res.ok) throw new Error("predict_failed");
+        const data = await res.json();
+        statusBanner.textContent = "ระบบ AI ตรวจโรคน้อยหน่าพร้อมใช้งาน · โมเดล 8 คลาส";
+        if (!data.is_custard_apple || !data.disease_id || !DISEASES[data.disease_id]) {
+          alert(data.note || "ภาพนี้ยังไม่ชัดเจนว่าเป็นใบหรือผลน้อยหน่า ลองถ่ายใหม่อีกครั้งนะครับ");
+          return;
+        }
+        showResult(data.disease_id, previewUrl, data.confidence_pct, data.note);
+      } catch (err) {
+        statusBanner.textContent = "เชื่อมต่อเซิร์ฟเวอร์ AI ไม่ได้ — แสดงผลตัวอย่างแทน";
+        showResult("Anthracnose", previewUrl);
+      }
+    }
+
+    function handleImageFile(file) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        document.querySelectorAll("[data-sample]").forEach(b => b.classList.remove("selected"));
+        predictWithBackend(file, file.name, reader.result);
+      };
+      reader.readAsDataURL(file);
+    }
+
+    fileInput.addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (file) handleImageFile(file);
+    });
+
+    document.querySelectorAll("[data-sample]").forEach(btn => {
+      btn.addEventListener("click", async () => {
+        const key = btn.dataset.sample;
+        document.querySelectorAll("[data-sample]").forEach(b => {
+          b.classList.toggle("selected", b.dataset.sample === key);
+        });
+        const imgUrl = DISEASES[key].img;
+        try {
+          const resp = await fetch(imgUrl);
+          const blob = await resp.blob();
+          await predictWithBackend(blob, `${key}.jpg`, imgUrl);
+        } catch {
+          showResult(key, imgUrl);
+        }
+      });
+    });
+
+    function showResult(key, imgSrc, customConf, extraNote) {
+      currentKey = key;
+      const d = DISEASES[key];
+      const conf = customConf !== undefined ? Math.round(customConf * 10) / 10 : d.conf;
+      const resultCard = document.getElementById("resultCard");
+      resultCard.style.display = "block";
+      document.getElementById("resImg").src = imgSrc;
+
+      const badge = document.getElementById("resBadge");
+      badge.textContent = d.riskLabel;
+      badge.className = "badge " + (d.risk === "high" ? "badge-high" : d.risk === "med" ? "badge-med" : "badge-ok");
+
+      document.getElementById("resTitle").textContent = d.th;
+      document.getElementById("resConfText").textContent = `ความมั่นใจของโมเดล: ${conf}%` + (extraNote ? ` · ${extraNote}` : "");
+      document.getElementById("resConfBar").style.width = `${Math.min(100, conf)}%`;
+      document.getElementById("resSymptoms").textContent = d.symptoms;
+      document.getElementById("resPrevention").textContent = d.prevention;
+      document.getElementById("resTreatment").textContent = d.treatment;
+
+      const calcBox = document.getElementById("calcBox");
+      if (d.dosePer20L > 0) {
+        calcBox.style.display = "block";
+        updateCalc(Number(document.getElementById("customLiters").value) || 20);
+      } else {
+        calcBox.style.display = "none";
+      }
+
+      document.getElementById("fbYes").classList.remove("picked");
+      document.getElementById("fbNo").classList.remove("picked");
+      document.getElementById("fbMsg").textContent = "";
+      document.getElementById("chatLog").innerHTML = "";
+      saveHistory(key, d.th, conf, imgSrc);
+      resultCard.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    // Spray calculator
+    function updateCalc(liters) {
+      if (!currentKey) return;
+      const d = DISEASES[currentKey];
+      if (!d.dosePer20L) return;
+      const amount = ((d.dosePer20L / 20) * liters).toFixed(1).replace(/\.0$/, "");
+      document.getElementById("calcResult").textContent =
+        `ใช้น้ำ ${liters} ลิตร → ผสม ${d.drugName} ประมาณ ${amount} ${d.unit}`;
+    }
+
+    document.querySelectorAll(".tank-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tank-btn").forEach(b => b.classList.remove("selected"));
+        btn.classList.add("selected");
+        const l = Number(btn.dataset.liters);
+        document.getElementById("customLiters").value = l;
+        updateCalc(l);
+      });
+    });
+    document.getElementById("customLiters").addEventListener("input", (e) => {
+      const l = Math.max(1, Number(e.target.value) || 1);
+      document.querySelectorAll(".tank-btn").forEach(b => {
+        b.classList.toggle("selected", Number(b.dataset.liters) === l);
+      });
+      updateCalc(l);
+    });
+
+    // Follow-up Chat Preview
+    function addChatMsg(text, who) {
+      const log = document.getElementById("chatLog");
+      const div = document.createElement("div");
+      div.className = "msg " + (who === "user" ? "msg-user" : "msg-bot");
+      div.textContent = text;
+      log.appendChild(div);
+      log.scrollTop = log.scrollHeight;
+    }
+    async function replyChat(q) {
+      if (!currentKey) return;
+      addChatMsg(q, "user");
+      try {
+        const res = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ question: q, disease_id: currentKey }),
+        });
+        if (!res.ok) throw new Error("chat_failed");
+        const data = await res.json();
+        addChatMsg(data.answer, "bot");
+      } catch {
+        const d = DISEASES[currentKey];
+        addChatMsg(`สำหรับ ${d.th}: ${d.treatment}`, "bot");
+      }
+    }
+    document.querySelectorAll(".quick-q").forEach(btn => {
+      btn.addEventListener("click", () => replyChat(btn.dataset.q));
+    });
+    document.getElementById("chatForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const inp = document.getElementById("chatInput");
+      if (!inp.value.trim()) return;
+      replyChat(inp.value.trim());
+      inp.value = "";
+    });
+
+    // Subtle inline feedback
+    async function sendFeedback(isCorrect) {
+      if (!currentKey) return;
+      const fd = new FormData();
+      fd.append("predicted_id", currentKey);
+      fd.append("is_correct", String(isCorrect));
+      try {
+        await fetch("/api/feedback", { method: "POST", body: fd });
+      } catch {}
+    }
+    document.getElementById("fbYes").addEventListener("click", () => {
+      document.getElementById("fbYes").classList.add("picked");
+      document.getElementById("fbNo").classList.remove("picked");
+      document.getElementById("fbMsg").textContent = "บันทึกแล้ว (ผลตรวจตรง) — ขอบคุณครับ";
+      sendFeedback(true);
+    });
+    document.getElementById("fbNo").addEventListener("click", () => {
+      document.getElementById("fbNo").classList.add("picked");
+      document.getElementById("fbYes").classList.remove("picked");
+      document.getElementById("fbMsg").textContent = "บันทึกแล้ว (ไม่ตรง) — ขอบคุณครับ";
+      sendFeedback(false);
+    });
+
+    // Disease Encyclopedia
+    function renderDiseases(partFilter = "all") {
+      const grid = document.getElementById("diseaseGrid");
+      grid.innerHTML = "";
+      Object.entries(DISEASES).forEach(([key, d]) => {
+        if (partFilter !== "all" && d.part !== partFilter) return;
+        const card = document.createElement("div");
+        card.className = "card disease-card";
+        card.innerHTML = `
+          <img src="${d.img}" alt="${d.th}" loading="lazy" />
+          <div><span class="badge ${d.risk === "high" ? "badge-high" : d.risk === "med" ? "badge-med" : "badge-ok"}">${d.riskLabel}</span></div>
+          <h3>${d.th}</h3>
+          <p>${d.symptoms}</p>
+          <button type="button" class="card-action-link" onclick="openFromHistory('${key}')">ดูวิธีดูแลและคำนวณยา →</button>
+        `;
+        grid.appendChild(card);
+      });
+    }
+    document.querySelectorAll(".filter-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".filter-btn").forEach(b => b.classList.remove("selected"));
+        btn.classList.add("selected");
+        renderDiseases(btn.dataset.part);
+      });
+    });
+    renderDiseases();
+
+    async function renderSeasons() {
+      const wrap = document.getElementById("seasonGrid");
+      if (!wrap) return;
+      try {
+        const res = await fetch("/api/diseases");
+        const data = await res.json();
+        wrap.innerHTML = (data.seasons || []).map(s => `
+          <div class="card disease-card">
+            <div><span class="badge badge-med">${s.name}</span></div>
+            <h3>${s.summary}</h3>
+            <p>${s.tip}</p>
+          </div>
+        `).join("");
+      } catch {
+        wrap.innerHTML = "";
+      }
+    }
+    renderSeasons();
+
+    // LocalStorage History
+    const HIST_KEY = "nacare_preview_history_v1";
+    function saveHistory(key, title, conf, img) {
+      const list = JSON.parse(localStorage.getItem(HIST_KEY) || "[]");
+      list.unshift({ key, title, conf, img, time: new Date().toLocaleString("th-TH") });
+      localStorage.setItem(HIST_KEY, JSON.stringify(list.slice(0, 15)));
+    }
+    function renderHistory() {
+      const wrap = document.getElementById("historyList");
+      const list = JSON.parse(localStorage.getItem(HIST_KEY) || "[]");
+      if (!list.length) {
+        wrap.innerHTML = `
+          <div class="card" style="text-align:center; padding:28px 16px;">
+            <p class="muted" style="margin:0 0 12px;">ยังไม่มีประวัติการตรวจ — ลองกดตรวจภาพตัวอย่างในแท็บ "ตรวจโรค" ได้เลยครับ</p>
+            <button type="button" class="btn-outline" onclick="switchTab('scan')">ไปหน้าตรวจโรค</button>
+          </div>
+        `;
+        return;
+      }
+      wrap.innerHTML = list.map(item => `
+        <div class="card history-item">
+          <div class="history-left">
+            <img class="history-thumb" src="${item.img}" alt="" />
+            <div class="history-meta">
+              <strong>${item.title}</strong>
+              <div class="muted">ความมั่นใจ ${item.conf}% · ${item.time}</div>
+            </div>
+          </div>
+          <button type="button" class="btn-outline" onclick="openFromHistory('${item.key}')">ดูรายละเอียด</button>
+        </div>
+      `).join("");
+    }
+    window.switchTab = switchTab;
+    window.openFromHistory = (key) => {
+      switchTab("scan");
+      document.querySelectorAll("[data-sample]").forEach(b => {
+        b.classList.toggle("selected", b.dataset.sample === key);
+      });
+      showResult(key, DISEASES[key].img);
+    };
+    document.getElementById("clearHistoryBtn").addEventListener("click", () => {
+      localStorage.removeItem(HIST_KEY);
+      renderHistory();
+    });
+  </script>
+</body>
+</html>

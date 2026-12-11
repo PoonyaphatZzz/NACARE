@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="NACARE Custard Apple Logo">
+  <defs>
+    <linearGradient id="bg" x1="8" y1="4" x2="56" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#214E3A"/>
+      <stop offset="100%" stop-color="#143326"/>
+    </linearGradient>
+    <linearGradient id="leaf" x1="31" y1="14" x2="46" y2="8" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#95D5B2"/>
+      <stop offset="100%" stop-color="#52B788"/>
+    </linearGradient>
+    <linearGradient id="scale-light" x1="16" y1="18" x2="36" y2="38" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#B7E4C7"/>
+      <stop offset="100%" stop-color="#74C69D"/>
+    </linearGradient>
+    <linearGradient id="scale-mid" x1="20" y1="22" x2="44" y2="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#80CFA9"/>
+      <stop offset="100%" stop-color="#40916C"/>
+    </linearGradient>
+    <linearGradient id="scale-dark" x1="30" y1="30" x2="50" y2="54" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#52B788"/>
+      <stop offset="100%" stop-color="#2D6A4F"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Rounded-square orchard badge -->
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#bg)"/>
+  <rect x="2.75" y="2.75" width="58.5" height="58.5" rx="15.25" fill="none" stroke="#52B788" stroke-opacity="0.28" stroke-width="1.5"/>
+
+  <!-- Stem & leaf -->
+  <path d="M32 16.5 C31.8 13.2 31.2 11 29.8 9" fill="none" stroke="#95D5B2" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M32.2 14.4 C33.5 10.2 39.2 7.6 45.2 9 C42.4 13.6 36.8 15.8 32.2 14.4 Z" fill="url(#leaf)"/>
+  <path d="M33.2 13.7 C36.5 12.2 39.8 11 43 9.9" fill="none" stroke="#1B4332" stroke-opacity="0.35" stroke-width="1" stroke-linecap="round"/>
+
+  <!-- Custard apple (น้อยหน่า) segmented scales -->
+  <!-- Row 1: Top shoulders -->
+  <path d="M18.2 24.4 C18.5 19.6 22.6 17.4 26.8 18.2 C27.8 20.6 27.4 23.8 25.4 25.4 C22.8 25.8 20 25.4 18.2 24.4 Z" fill="url(#scale-light)"/>
+  <path d="M28.2 17.8 C30.6 16.8 33.4 16.8 35.8 17.8 C36.8 20.4 35.8 23.8 32 24.4 C28.2 23.8 27.2 20.4 28.2 17.8 Z" fill="url(#scale-light)"/>
+  <path d="M37.2 18.2 C41.4 17.4 45.5 19.6 45.8 24.4 C44 25.4 41.2 25.8 38.6 25.4 C36.6 23.8 36.2 20.6 37.2 18.2 Z" fill="url(#scale-mid)"/>
+
+  <!-- Row 2: Upper-middle widest -->
+  <path d="M14.4 33.4 C14 28.6 16.2 25.4 19.6 25.8 C21.2 28.4 21 32.2 19.2 34.4 C17.2 34.8 15.4 34.4 14.4 33.4 Z" fill="url(#scale-light)"/>
+  <path d="M21.4 26.2 C25 25.2 28.8 25.4 31.2 26.4 C31.8 29.8 30.6 33.6 26.2 34.6 C22.4 34.2 20.8 30.4 21.4 26.2 Z" fill="url(#scale-light)"/>
+  <path d="M32.8 26.4 C35.2 25.4 39 25.2 42.6 26.2 C43.2 30.4 41.6 34.2 37.8 34.6 C33.4 33.6 32.2 29.8 32.8 26.4 Z" fill="url(#scale-mid)"/>
+  <path d="M44.4 25.8 C47.8 25.4 50 28.6 49.6 33.4 C48.6 34.4 46.8 34.8 44.8 34.4 C43 32.2 42.8 28.4 44.4 25.8 Z" fill="url(#scale-dark)"/>
+
+  <!-- Row 3: Lower-middle -->
+  <path d="M15.8 35.8 C18.4 35.2 21.8 35.4 24.4 36.2 C25.2 39.6 24 43.2 20.4 44 C17.2 43 15.6 39.4 15.8 35.8 Z" fill="url(#scale-mid)"/>
+  <path d="M26.2 36 C30 35 34 35 37.8 36 C38.6 39.8 36.6 44 32 44.6 C27.4 44 25.4 39.8 26.2 36 Z" fill="url(#scale-mid)"/>
+  <path d="M39.6 36.2 C42.2 35.4 45.6 35.2 48.2 35.8 C48.4 39.4 46.8 43 43.6 44 C40 43.2 38.8 39.6 39.6 36.2 Z" fill="url(#scale-dark)"/>
+
+  <!-- Row 4: Tapered base -->
+  <path d="M21.2 45.4 C24 44.6 27.8 45.2 31 46.2 C31.4 49.6 29.8 52.8 26.6 53.2 C23.4 52.4 21.4 49.2 21.2 45.4 Z" fill="url(#scale-mid)"/>
+  <path d="M33 46.2 C36.2 45.2 40 44.6 42.8 45.4 C42.6 49.2 40.6 52.4 37.4 53.2 C34.2 52.8 32.6 49.6 33 46.2 Z" fill="url(#scale-dark)"/>
+
+  <!-- Subtle specular highlight on upper-left scales -->
+  <path d="M20.2 21.4 C21.2 19.6 23.4 18.8 25.2 19.2" fill="none" stroke="#E8F8EE" stroke-opacity="0.55" stroke-width="1.2" stroke-linecap="round"/>
+  <path d="M23.4 28.4 C24.8 27.2 27.2 27 28.8 27.6" fill="none" stroke="#E8F8EE" stroke-opacity="0.45" stroke-width="1.2" stroke-linecap="round"/>
+</svg>

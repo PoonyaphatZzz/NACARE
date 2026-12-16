@@ -198,7 +198,7 @@ def gemini_verify_image(image_bytes: bytes) -> dict[str, Any] | None:
             f"ดูภาพนี้แล้วตอบเป็น JSON เท่านั้น: {{\"is_custard_apple\": true/false, \"disease_id\": หนึ่งใน {valid_keys} หรือ \"Unknown\", \"note_th\": \"คำอธิบายสั้นๆ 1 ประโยคสำหรับเกษตรกร\"}}"
         )
         resp = client.models.generate_content(
-            model="gemini-2.5-flash",
+            model="gemini-3.5-flash-lite",
             contents=[
                 types.Part.from_bytes(data=image_bytes, mime_type="image/jpeg"),
                 prompt,
@@ -206,7 +206,8 @@ def gemini_verify_image(image_bytes: bytes) -> dict[str, Any] | None:
             config=types.GenerateContentConfig(response_mime_type="application/json"),
         )
         return json.loads(resp.text)
-    except Exception:
+    except Exception as exc:
+        print(f"GEMINI_VISION_ERROR: {exc}", flush=True)
         return None
 
 
@@ -215,16 +216,21 @@ def answer_farmer_question(question: str, disease_id: str | None = None) -> str:
     client = get_gemini_client()
     if client is not None:
         try:
-            ctx = f"บริบท: เกษตรกรเพิ่งตรวจพบ '{d['th']}' (ยาแนะนำ: {d['drug_name']}, อาการ: {d['symptoms']})\n" if d else ""
-            prompt = (
-                "คุณคือผู้ช่วยเกษตรกรสวนน้อยหน่า 'NACARE' ตอบสั้น กระชับ ภาษาชาวบ้านเข้าใจง่าย อ่านง่ายสำหรับผู้สูงอายุ ไม่เกิน 4 บรรทัด\n"
-                f"{ctx}คำถาม: {question}"
+            dose_ctx = (
+                f", อัตราผสมมาตรฐาน: {d['dose_per_20l']} {d['unit']} ต่อน้ำ 20 ลิตร (หรือ {d['dose_per_20l'] * 10} {d['unit']} ต่อน้ำ 200 ลิตร), หยุดพ่นก่อนเก็บ: {d['pre_harvest_days']}"
+                if d and d.get("dose_per_20l", 0) > 0
+                else ""
             )
-            resp = client.models.generate_content(model="gemini-2.5-flash", contents=prompt)
+            ctx = f"บริบท: เกษตรกรเพิ่งตรวจพบ '{d['th']}' (ยาแนะนำ: {d['drug_name']}, อาการ: {d['symptoms']}{dose_ctx})\n" if d else ""
+            prompt = (
+                "คุณคือ 'น้องหน่า' ผู้ช่วยดูแลสวนน้อยหน่าของ NACARE พูดคุยสุภาพ เป็นกันเอง อบอุ่น เข้าใจง่ายสำหรับเกษตรกรและผู้สูงอายุ ตอบกระชับ 2-5 บรรทัด ไม่แข็งทื่อ\n"
+                f"{ctx}ข้อความจากเกษตรกร: {question}"
+            )
+            resp = client.models.generate_content(model="gemini-3.5-flash-lite", contents=prompt)
             if resp.text:
                 return resp.text.strip()
-        except Exception:
-            pass
+        except Exception as exc:
+            print(f"GEMINI_CHAT_ERROR: {exc}", flush=True)
 
     if d:
         if "200" in question and d.get("dose_per_20l", 0) > 0:

@@ -67,7 +67,8 @@ def test_predict_rejects_non_custard_image():
     assert data["disease_id"] is None
 
 
-def test_chat_fallback():
+def test_chat_fallback(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "")
     res = client.post("/api/chat", json={"question": "ถัง 200 ลิตรใช้เท่าไหร่", "disease_id": "Anthracnose"})
     assert res.status_code == 200
     assert "300" in res.json()["answer"]

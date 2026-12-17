@@ -214,27 +214,69 @@ def gemini_verify_image(image_bytes: bytes) -> dict[str, Any] | None:
         return None
 
 
-def answer_farmer_question(question: str, disease_id: str | None = None) -> str:
+def answer_farmer_question(question: str, disease_id: str | None = None, lang: str = "th") -> str:
     d = DISEASES.get(disease_id) if disease_id else None
+    is_en = (lang or "").strip().lower() == "en"
     client = get_gemini_client()
     if client is not None:
         try:
-            dose_ctx = (
-                f", อัตราผสมมาตรฐาน: {d['dose_per_20l']} {d['unit']} ต่อน้ำ 20 ลิตร (หรือ {d['dose_per_20l'] * 10} {d['unit']} ต่อน้ำ 200 ลิตร), หยุดพ่นก่อนเก็บ: {d['pre_harvest_days']}"
-                if d and d.get("dose_per_20l", 0) > 0
-                else ""
-            )
-            ctx = f"บริบท: เกษตรกรเพิ่งตรวจพบ '{d['th']}' (ยาแนะนำ: {d['drug_name']}, อาการ: {d['symptoms']}{dose_ctx})\n" if d else ""
-            prompt = (
-                "คุณคือ 'น้องหน่า' ผู้ช่วยดูแลสวนน้อยหน่าของ NACARE พูดคุยสุภาพ เป็นกันเอง อบอุ่น อ่านเข้าใจง่าย ตอบกระชับ 2-5 บรรทัด ไม่แข็งทื่อ\n"
-                "ข้อกำหนดการเรียกผู้ใช้: ห้ามเรียกผู้ใช้ว่า คุณลุง คุณป้า คุณพ่อ คุณแม่ หรือคุณพี่ โดยเด็ดขาด ให้ใช้คำว่า 'คุณ' หรือใช้ภาษาไทยที่สุภาพเป็นกลางโดยไม่เดาอายุผู้ใช้\n"
-                f"{ctx}ข้อความจากเกษตรกร: {question}"
-            )
+            if is_en:
+                unit_en = (
+                    "g" if d and d.get("unit") == "กรัม"
+                    else ("ml" if d and d.get("unit") == "มล." else (d.get("unit", "") if d else ""))
+                )
+                pre_harvest_en = str(d.get("pre_harvest_days", "")).replace("วัน", "days").strip() if d else ""
+                dose_ctx = (
+                    f", standard mix rate: {d['dose_per_20l']} {unit_en} per 20L water (or {d['dose_per_20l'] * 10} {unit_en} per 200L water), pre-harvest interval: {pre_harvest_en}"
+                    if d and d.get("dose_per_20l", 0) > 0
+                    else ""
+                )
+                ctx = f"Context: The farmer recently detected '{d['id']}' (recommended product: {d['drug_name']}, symptoms: {d['symptoms']}{dose_ctx})\n" if d else ""
+                prompt = (
+                    "You are 'Nong Na', NACARE's custard apple orchard care assistant. "
+                    "Reply warmly, politely, and concisely (2-5 lines) in simple, easy-to-read English. "
+                    "Address the user naturally as 'you'. Use the exact dosage and pre-harvest interval from the context if provided.\n"
+                    f"{ctx}Farmer's question: {question}"
+                )
+            else:
+                dose_ctx = (
+                    f", อัตราผสมมาตรฐาน: {d['dose_per_20l']} {d['unit']} ต่อน้ำ 20 ลิตร (หรือ {d['dose_per_20l'] * 10} {d['unit']} ต่อน้ำ 200 ลิตร), หยุดพ่นก่อนเก็บ: {d['pre_harvest_days']}"
+                    if d and d.get("dose_per_20l", 0) > 0
+                    else ""
+                )
+                ctx = f"บริบท: เกษตรกรเพิ่งตรวจพบ '{d['th']}' (ยาแนะนำ: {d['drug_name']}, อาการ: {d['symptoms']}{dose_ctx})\n" if d else ""
+                prompt = (
+                    "คุณคือ 'น้องหน่า' ผู้ช่วยดูแลสวนน้อยหน่าของ NACARE พูดคุยสุภาพ เป็นกันเอง อบอุ่น อ่านเข้าใจง่าย ตอบกระชับ 2-5 บรรทัด ไม่แข็งทื่อ\n"
+                    "ข้อกำหนดการเรียกผู้ใช้: ห้ามเรียกผู้ใช้ว่า คุณลุง คุณป้า คุณพ่อ คุณแม่ หรือคุณพี่ โดยเด็ดขาด ให้ใช้คำว่า 'คุณ' หรือใช้ภาษาไทยที่สุภาพเป็นกลางโดยไม่เดาอายุผู้ใช้\n"
+                    f"{ctx}ข้อความจากเกษตรกร: {question}"
+                )
             resp = client.models.generate_content(model="gemini-3.5-flash-lite", contents=prompt)
             if resp.text:
                 return resp.text.strip()
         except Exception as exc:
             print(f"GEMINI_CHAT_ERROR: {exc}", flush=True)
+
+    if is_en:
+        q_lower = question.lower()
+        if d:
+            unit_en = (
+                "g" if d.get("unit") == "กรัม"
+                else ("ml" if d.get("unit") == "มล." else d.get("unit", ""))
+            )
+            pre_harvest_en = str(d.get("pre_harvest_days", "")).replace("วัน", "days").strip()
+            if "200" in question and d.get("dose_per_20l", 0) > 0:
+                dose_200 = d["dose_per_20l"] * 10
+                return f"For a 200L tank ({d['id']}): mix about {dose_200} {unit_en} of {d['drug_name']} in 200L of water."
+            if "rain" in q_lower or "wet" in q_lower or "ฝน" in question:
+                return f"For {d['id']}: during frequent rain, add a spreader-sticker so the spray adheres well, and spray in the morning when there are at least 3-4 sunny hours before rain."
+            if "harvest" in q_lower or "pick" in q_lower or "เก็บ" in question:
+                return f"For {d['id']}: stop spraying chemical treatments at least {pre_harvest_en} before harvest. If harvest is near, prune/wipe affected parts or use biological controls instead."
+            if "prevent" in q_lower or "ป้องกัน" in question:
+                return f"To help prevent {d['id']}: keep the canopy pruned for good airflow, remove infected fruit or branches, and reduce excess moisture."
+            if d.get("dose_per_20l", 0) > 0:
+                return f"For {d['id']}: apply {d['drug_name']} at {d['dose_per_20l']} {unit_en} per 20L of water, and stop spraying {pre_harvest_en} before harvest."
+            return f"For {d['id']}: keep the orchard clean and well-ventilated, and monitor leaves and fruit regularly."
+        return "You can upload a photo of your custard apple leaf or fruit for diagnosis, or ask me about any disease and orchard care."
 
     if d:
         if "200" in question and d.get("dose_per_20l", 0) > 0:
@@ -334,13 +376,18 @@ async def predict_endpoint(file: UploadFile = File(...)):
 class ChatRequest(BaseModel):
     question: str
     disease_id: str | None = None
+    lang: str = "th"
 
 
 @app.post("/api/chat")
 def chat_endpoint(req: ChatRequest):
+    lang = "en" if (req.lang or "").strip().lower() == "en" else "th"
     if not req.question.strip():
-        raise HTTPException(status_code=400, detail="กรุณาพิมพ์คำถาม")
-    return {"answer": answer_farmer_question(req.question.strip(), req.disease_id)}
+        raise HTTPException(
+            status_code=400,
+            detail="Please enter a question" if lang == "en" else "กรุณาพิมพ์คำถาม",
+        )
+    return {"answer": answer_farmer_question(req.question.strip(), req.disease_id, lang=lang)}
 
 
 @app.post("/api/feedback")

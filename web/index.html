@@ -154,6 +154,44 @@
       color: var(--text-muted);
     }
 
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .lang-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 3px;
+      flex-shrink: 0;
+    }
+    .lang-btn {
+      border: 0;
+      background: transparent;
+      color: var(--text-muted);
+      font: inherit;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      padding: 4px 10px;
+      min-height: 28px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+    }
+    .lang-btn:hover { color: var(--green); }
+    .lang-btn.active {
+      background: var(--green);
+      color: #fff;
+      box-shadow: 0 1px 3px rgba(27, 67, 50, 0.2);
+    }
+
     .tabs {
       display: flex;
       gap: 4px;
@@ -194,6 +232,11 @@
       max-width: 960px;
       margin: 0 auto;
       padding: 22px 16px 64px;
+      transition: opacity 0.19s ease, transform 0.19s ease;
+    }
+    main.lang-switching {
+      opacity: 0;
+      transform: translateY(4px);
     }
 
     .panel { display: none; }
@@ -744,7 +787,45 @@
       .nav-inner {
         padding: 10px 14px;
       }
-      .tabs {
+      .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .lang-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 3px;
+      flex-shrink: 0;
+    }
+    .lang-btn {
+      border: 0;
+      background: transparent;
+      color: var(--text-muted);
+      font: inherit;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      padding: 4px 10px;
+      min-height: 28px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+    }
+    .lang-btn:hover { color: var(--green); }
+    .lang-btn.active {
+      background: var(--green);
+      color: #fff;
+      box-shadow: 0 1px 3px rgba(27, 67, 50, 0.2);
+    }
+
+    .tabs {
         position: fixed;
         left: 0;
         right: 0;
@@ -821,33 +902,40 @@
         <img class="brand-logo" src="./logo.png" alt="โลโก้ NACARE" width="46" height="46" />
         <div class="brand-text">
           <span class="brand-name">NACARE</span>
-          <span class="brand-sub">ผู้ช่วยตรวจโรคน้อยหน่า</span>
+          <span class="brand-sub" data-i18n="brandSub">ผู้ช่วยตรวจโรคน้อยหน่า</span>
         </div>
       </div>
 
-      <nav class="tabs" aria-label="เมนูหลัก">
-        <button type="button" class="tab-btn active" data-tab="scan">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
-            <circle cx="12" cy="13" r="4"/>
-          </svg>
-          <span>ตรวจโรค</span>
-        </button>
-        <button type="button" class="tab-btn" data-tab="diseases">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
-            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
-          </svg>
-          <span>คลังความรู้ 6 โรค</span>
-        </button>
-        <button type="button" class="tab-btn" data-tab="history">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="10"/>
-            <polyline points="12 6 12 12 16 14"/>
-          </svg>
-          <span>ประวัติ</span>
-        </button>
-      </nav>
+      <div class="nav-actions">
+        <nav class="tabs" aria-label="เมนูหลัก">
+          <button type="button" class="tab-btn active" data-tab="scan">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+              <circle cx="12" cy="13" r="4"/>
+            </svg>
+            <span data-i18n="tabScan">ตรวจโรค</span>
+          </button>
+          <button type="button" class="tab-btn" data-tab="diseases">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+            </svg>
+            <span data-i18n="tabDiseases">คลังความรู้ 6 โรค</span>
+          </button>
+          <button type="button" class="tab-btn" data-tab="history">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10"/>
+              <polyline points="12 6 12 12 16 14"/>
+            </svg>
+            <span data-i18n="tabHistory">ประวัติ</span>
+          </button>
+        </nav>
+
+        <div class="lang-toggle" role="group" aria-label="Language switch">
+          <button type="button" class="lang-btn active" data-lang="th">TH</button>
+          <button type="button" class="lang-btn" data-lang="en">EN</button>
+        </div>
+      </div>
     </div>
   </header>
 
@@ -855,9 +943,9 @@
     <!-- TAB 1: SCAN -->
     <section id="tab-scan" class="panel active">
       <div class="hero">
-        <span class="hero-tag">พร้อมใช้งานในสวน · ไม่ต้องล็อกอิน</span>
-        <h1>ตรวจโรคน้อยหน่าจากภาพถ่าย</h1>
-        <p>ถ่ายรูปหรือเลือกรูปใบและผลน้อยหน่า เพื่อดูอาการ วิธีป้องกัน และอัตราผสมยาที่เหมาะสม</p>
+        <span class="hero-tag" data-i18n="scanTag">พร้อมใช้งานในสวน · ไม่ต้องล็อกอิน</span>
+        <h1 data-i18n="scanTitle">ตรวจโรคน้อยหน่าจากภาพถ่าย</h1>
+        <p data-i18n="scanDesc">ถ่ายรูปหรือเลือกรูปใบและผลน้อยหน่า เพื่อดูอาการ วิธีป้องกัน และอัตราผสมยาที่เหมาะสม</p>
       </div>
 
       <div class="card">
@@ -869,20 +957,20 @@
               <circle cx="12" cy="13" r="4"/>
             </svg>
           </div>
-          <p class="upload-title">เลือกภาพใบหรือผลน้อยหน่าที่ต้องการตรวจ</p>
-          <p class="upload-sub">รองรับไฟล์ JPG, PNG หรือถ่ายจากกล้องมือถือได้ทันที</p>
+          <p class="upload-title" data-i18n="uploadTitle">เลือกภาพใบหรือผลน้อยหน่าที่ต้องการตรวจ</p>
+          <p class="upload-sub" data-i18n="uploadSub">รองรับไฟล์ JPG, PNG หรือถ่ายจากกล้องมือถือได้ทันที</p>
           <button type="button" class="btn-primary" id="pickBtn">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
               <polyline points="17 8 12 3 7 8"/>
               <line x1="12" y1="3" x2="12" y2="15"/>
             </svg>
-            <span>ถ่ายรูป / เลือกรูปจากเครื่อง</span>
+            <span data-i18n="pickBtn">ถ่ายรูป / เลือกรูปจากเครื่อง</span>
           </button>
         </div>
 
         <div class="sample-section">
-          <span class="sample-label">ลองกดดูจากภาพตัวอย่างจริงใน Dataset_Clean:</span>
+          <span class="sample-label" data-i18n="sampleLabel">ลองกดดูจากภาพตัวอย่างจริงใน Dataset_Clean:</span>
           <div class="sample-row">
             <button type="button" class="btn-outline" data-sample="Anthracnose">แอนแทรคโนส</button>
             <button type="button" class="btn-outline" data-sample="Mealy Bug">เพลี้ยแป้ง</button>
@@ -898,10 +986,10 @@
           <div class="result-media">
             <img id="resImg" class="preview-img" alt="ภาพน้อยหน่าที่ตรวจ" />
             <div class="feedback-inline" id="feedbackRow">
-              <span>ผลตรวจนี้:</span>
-              <button type="button" class="link-muted" id="fbYes">ผลตรวจตรง</button>
+              <span data-i18n="fbPrompt">ผลตรวจนี้:</span>
+              <button type="button" class="link-muted" id="fbYes" data-i18n="fbYes">ผลตรวจตรง</button>
               <span aria-hidden="true">·</span>
-              <button type="button" class="link-muted" id="fbNo">ไม่ตรง</button>
+              <button type="button" class="link-muted" id="fbNo" data-i18n="fbNo">ไม่ตรง</button>
             </div>
             <p id="fbMsg" class="feedback-msg" role="status"></p>
           </div>
@@ -916,27 +1004,27 @@
 
             <div class="info-grid">
               <div class="info-block">
-                <h3>อาการสังเกต</h3>
+                <h3 data-i18n="lblSymptoms">อาการสังเกต</h3>
                 <p id="resSymptoms"></p>
               </div>
               <div class="info-block">
-                <h3>สาเหตุและการป้องกัน</h3>
+                <h3 data-i18n="lblPrevention">สาเหตุและการป้องกัน</h3>
                 <p id="resPrevention"></p>
               </div>
               <div class="info-block">
-                <h3>แนวทางใช้ยา / สารชีวภัณฑ์</h3>
+                <h3 data-i18n="lblTreatment">แนวทางใช้ยา / สารชีวภัณฑ์</h3>
                 <p id="resTreatment"></p>
               </div>
             </div>
 
             <div id="calcBox" class="calc-box">
-              <span class="calc-title">คำนวณปริมาณผสมยาต่อขนาดถังพ่น</span>
+              <span class="calc-title" data-i18n="calcTitle">คำนวณปริมาณผสมยาต่อขนาดถังพ่น</span>
               <div class="calc-controls">
-                <button type="button" class="btn-outline tank-btn selected" data-liters="20">ถัง 20 ลิตร</button>
-                <button type="button" class="btn-outline tank-btn" data-liters="200">ถัง 200 ลิตร</button>
+                <button type="button" class="btn-outline tank-btn selected" data-liters="20" data-i18n="tank20">ถัง 20 ลิตร</button>
+                <button type="button" class="btn-outline tank-btn" data-liters="200" data-i18n="tank200">ถัง 200 ลิตร</button>
                 <div class="custom-liter-wrap">
                   <input type="number" id="customLiters" min="1" max="5000" value="20" style="width:92px;" aria-label="ปริมาตรน้ำ (ลิตร)" />
-                  <span class="muted">ลิตร</span>
+                  <span class="muted" data-i18n="litersUnit">ลิตร</span>
                 </div>
               </div>
               <div id="calcResult" class="calc-result"></div>
@@ -945,18 +1033,18 @@
         </div>
 
         <div class="chat-box">
-          <h3 class="chat-heading">ถามต่อเรื่องการดูแลและพ่นยา</h3>
+          <h3 class="chat-heading" data-i18n="chatHeading">ถามต่อเรื่องการดูแลและพ่นยา</h3>
           <div class="quick-q-row">
-            <button type="button" class="btn-outline quick-q" data-q="ฝนตกพ่นยาตัวไหนแทนได้?">ฝนตกพ่นตัวไหนแทนได้?</button>
-            <button type="button" class="btn-outline quick-q" data-q="ต้องหยุดพ่นก่อนเก็บกี่วัน?">หยุดพ่นก่อนเก็บกี่วัน?</button>
+            <button type="button" class="btn-outline quick-q" id="quickQ1" data-q="ฝนตกพ่นยาตัวไหนแทนได้?">ฝนตกพ่นตัวไหนแทนได้?</button>
+            <button type="button" class="btn-outline quick-q" id="quickQ2" data-q="ต้องหยุดพ่นก่อนเก็บกี่วัน?">หยุดพ่นก่อนเก็บกี่วัน?</button>
           </div>
           <div id="chatLog" class="chat-log"></div>
           <form id="chatForm" class="chat-input-row">
             <input type="text" id="chatInput" placeholder="พิมพ์คำถามเพิ่มเติม..." />
-            <button type="submit" class="btn-primary chat-send-btn">ส่ง</button>
+            <button type="submit" class="btn-primary chat-send-btn" data-i18n="chatSend">ส่ง</button>
           </form>
           <p class="muted" style="margin:10px 0 0; font-size:0.82rem;">
-            หรือส่งรูปตรวจทาง LINE: <a href="https://line.me/R/ti/p/@528anfcd" target="_blank" rel="noopener" style="color:var(--green-mid); font-weight:600;">เพิ่มเพื่อน LINE NaCare (@528anfcd)</a>
+            <span data-i18n="linePrefix">หรือส่งรูปตรวจทาง LINE:</span> <a href="https://line.me/R/ti/p/@528anfcd" target="_blank" rel="noopener" style="color:var(--green-mid); font-weight:600;" data-i18n="lineLink">เพิ่มเพื่อน LINE NaCare (@528anfcd)</a>
           </p>
         </div>
       </div>
@@ -965,22 +1053,22 @@
     <!-- TAB 2: DISEASES -->
     <section id="tab-diseases" class="panel">
       <div class="hero">
-        <span class="hero-tag">ฐานข้อมูลอ้างอิงในสวน</span>
-        <h1>คลังความรู้โรคน้อยหน่า</h1>
-        <p>เทียบอาการจากภาพตัวอย่างจริงเพื่อช่วยสังเกตความผิดปกติในสวนได้ไวขึ้น</p>
+        <span class="hero-tag" data-i18n="guideTag">ฐานข้อมูลอ้างอิงในสวน</span>
+        <h1 data-i18n="guideTitle">คลังความรู้โรคน้อยหน่า</h1>
+        <p data-i18n="guideDesc">เทียบอาการจากภาพตัวอย่างจริงเพื่อช่วยสังเกตความผิดปกติในสวนได้ไวขึ้น</p>
       </div>
       <div class="filter-row">
-        <button type="button" class="btn-outline filter-btn selected" data-part="all">ทั้งหมด</button>
-        <button type="button" class="btn-outline filter-btn" data-part="fruit">ดูที่ผล</button>
-        <button type="button" class="btn-outline filter-btn" data-part="leaf">ดูที่ใบ</button>
-        <button type="button" class="btn-outline filter-btn" data-part="healthy">น้อยหน่าปกติ</button>
+        <button type="button" class="btn-outline filter-btn selected" data-part="all" data-i18n="filterAll">ทั้งหมด</button>
+        <button type="button" class="btn-outline filter-btn" data-part="fruit" data-i18n="filterFruit">ดูที่ผล</button>
+        <button type="button" class="btn-outline filter-btn" data-part="leaf" data-i18n="filterLeaf">ดูที่ใบ</button>
+        <button type="button" class="btn-outline filter-btn" data-part="healthy" data-i18n="filterHealthy">น้อยหน่าปกติ</button>
       </div>
       <div id="diseaseGrid" class="disease-grid"></div>
 
       <div class="hero" style="margin-top:26px;">
-        <span class="hero-tag">เฝ้าระวังล่วงหน้า</span>
-        <h2 style="margin:6px 0 4px; color:var(--green); font-size:1.25rem;">ความเสี่ยงโรคน้อยหน่าในแต่ละฤดู</h2>
-        <p>รู้ทันโรคที่ระบาดบ่อยในแต่ละช่วงของปีเพื่อเตรียมป้องกันได้ตรงจุด</p>
+        <span class="hero-tag" data-i18n="seasonTag">เฝ้าระวังล่วงหน้า</span>
+        <h2 style="margin:6px 0 4px; color:var(--green); font-size:1.25rem;" data-i18n="seasonTitle">ความเสี่ยงโรคน้อยหน่าในแต่ละฤดู</h2>
+        <p data-i18n="seasonDesc">รู้ทันโรคที่ระบาดบ่อยในแต่ละช่วงของปีเพื่อเตรียมป้องกันได้ตรงจุด</p>
       </div>
       <div id="seasonGrid" class="disease-grid"></div>
     </section>
@@ -989,11 +1077,11 @@
     <section id="tab-history" class="panel">
       <div class="hero history-header">
         <div>
-          <span class="hero-tag">บันทึกในเครื่องอัตโนมัติ</span>
-          <h1>ประวัติการตรวจย้อนหลัง</h1>
-          <p>เปิดดูอาการและสูตรผสมยาที่เคยตรวจไว้ได้ทุกเมื่อ</p>
+          <span class="hero-tag" data-i18n="histTag">บันทึกในเครื่องอัตโนมัติ</span>
+          <h1 data-i18n="histTitle">ประวัติการตรวจย้อนหลัง</h1>
+          <p data-i18n="histDesc">เปิดดูอาการและสูตรผสมยาที่เคยตรวจไว้ได้ทุกเมื่อ</p>
         </div>
-        <button type="button" class="btn-outline" id="clearHistoryBtn">ล้างประวัติทั้งหมด</button>
+        <button type="button" class="btn-outline" id="clearHistoryBtn" data-i18n="clearHist">ล้างประวัติทั้งหมด</button>
       </div>
       <div id="historyList"></div>
     </section>
@@ -1001,122 +1089,503 @@
   </div>
 
   <script>
-    const DISEASES = {
-      "Anthracnose": {
-        th: "โรคแอนแทรคโนส (Anthracnose)",
-        part: "fruit",
-        risk: "high",
-        riskLabel: "ความเสี่ยงสูง",
-        conf: 92,
-        img: "../Dataset_Clean/Anthracnose/Anthracnose1.jpg",
-        symptoms: "แผลสีน้ำตาลเข้มถึงดำยุบตัวบนผิวผลหรือกิ่งอ่อน ช่วงชื้นจะเห็นกลุ่มสปอร์สีส้มชมพู และทำให้ผลเน่าแห้งติดต้น",
-        prevention: "ตัดแต่งกิ่งให้โปร่ง เก็บผลเน่าที่ร่วงไปเผาทำลาย ลดความชื้นสะสมในทรงพุ่ม",
-        treatment: "พ่นสารป้องกันกำจัดเชื้อรา เช่น แมนโคเซบ (Mancozeb) หรือ อะซอกซีสโตรบิน (Azoxystrobin) สลับกลุ่มยา หยุดพ่นก่อนเก็บเกี่ยว 7-14 วัน",
-        dosePer20L: 30,
-        unit: "กรัม",
-        drugName: "แมนโคเซบ 80% WP"
+    const I18N = {
+      th: {
+        pageTitle: "NACARE — ตรวจวินิจฉัยโรคน้อยหน่า",
+        statusReady: "ระบบ AI ตรวจโรคน้อยหน่าพร้อมใช้งาน · โมเดล 8 คลาส",
+        statusAnalyzing: "กำลังวิเคราะห์ภาพด้วยโมเดล AI...",
+        statusOffline: "เชื่อมต่อเซิร์ฟเวอร์ AI ไม่ได้ — แสดงผลตัวอย่างแทน",
+        brandSub: "ผู้ช่วยตรวจโรคน้อยหน่า",
+        tabScan: "ตรวจโรค",
+        tabDiseases: "คลังความรู้ 6 โรค",
+        tabHistory: "ประวัติ",
+        scanTag: "พร้อมใช้งานในสวน · ไม่ต้องล็อกอิน",
+        scanTitle: "ตรวจโรคน้อยหน่าจากภาพถ่าย",
+        scanDesc: "ถ่ายรูปหรือเลือกรูปใบและผลน้อยหน่า เพื่อดูอาการ วิธีป้องกัน และอัตราผสมยาที่เหมาะสม",
+        uploadTitle: "เลือกภาพใบหรือผลน้อยหน่าที่ต้องการตรวจ",
+        uploadSub: "รองรับไฟล์ JPG, PNG หรือถ่ายจากกล้องมือถือได้ทันที",
+        pickBtn: "ถ่ายรูป / เลือกรูปจากเครื่อง",
+        sampleLabel: "ลองกดดูจากภาพตัวอย่างจริงใน Dataset_Clean:",
+        samples: {
+          "Anthracnose": "แอนแทรคโนส",
+          "Mealy Bug": "เพลี้ยแป้ง",
+          "Diplodia Rot": "ผลเน่าดิพโพลเดีย",
+          "Leaf spot on Leaves": "ใบจุด",
+          "Healthy_Fruit": "ผลปกติ"
+        },
+        fbPrompt: "ผลตรวจนี้:",
+        fbYes: "ผลตรวจตรง",
+        fbNo: "ไม่ตรง",
+        fbSavedYes: "บันทึกแล้ว (ผลตรวจตรง) — ขอบคุณครับ",
+        fbSavedNo: "บันทึกแล้ว (ไม่ตรง) — ขอบคุณครับ",
+        confLabel: "ความมั่นใจของโมเดล:",
+        lblSymptoms: "อาการสังเกต",
+        lblPrevention: "สาเหตุและการป้องกัน",
+        lblTreatment: "แนวทางใช้ยา / สารชีวภัณฑ์",
+        calcTitle: "คำนวณปริมาณผสมยาต่อขนาดถังพ่น",
+        tank20: "ถัง 20 ลิตร",
+        tank200: "ถัง 200 ลิตร",
+        litersUnit: "ลิตร",
+        calcOutput: (liters, drugName, amount, unit, spoonStr) =>
+          `ใช้น้ำ ${liters} ลิตร → ผสม ${drugName} ประมาณ ${amount} ${unit}${spoonStr}`,
+        spoonApprox: (val, unit) => ` (ประมาณ ${val} ${unit})`,
+        chatHeading: "ถามต่อเรื่องการดูแลและพ่นยา",
+        quickQ1Text: "ฝนตกพ่นตัวไหนแทนได้?",
+        quickQ1Prompt: "ฝนตกพ่นยาตัวไหนแทนได้?",
+        quickQ2Text: "หยุดพ่นก่อนเก็บกี่วัน?",
+        quickQ2Prompt: "ต้องหยุดพ่นก่อนเก็บกี่วัน?",
+        chatPlaceholder: "พิมพ์คำถามเพิ่มเติม...",
+        chatSend: "ส่ง",
+        typingLabel: "กำลังพิมพ์คำตอบ",
+        linePrefix: "หรือส่งรูปตรวจทาง LINE:",
+        lineLink: "เพิ่มเพื่อน LINE NaCare (@528anfcd)",
+        guideTag: "ฐานข้อมูลอ้างอิงในสวน",
+        guideTitle: "คลังความรู้โรคน้อยหน่า",
+        guideDesc: "เทียบอาการจากภาพตัวอย่างจริงเพื่อช่วยสังเกตความผิดปกติในสวนได้ไวขึ้น",
+        filterAll: "ทั้งหมด",
+        filterFruit: "ดูที่ผล",
+        filterLeaf: "ดูที่ใบ",
+        filterHealthy: "น้อยหน่าปกติ",
+        cardAction: "ดูวิธีดูแลและคำนวณยา →",
+        seasonTag: "เฝ้าระวังล่วงหน้า",
+        seasonTitle: "ความเสี่ยงโรคน้อยหน่าในแต่ละฤดู",
+        seasonDesc: "รู้ทันโรคที่ระบาดบ่อยในแต่ละช่วงของปีเพื่อเตรียมป้องกันได้ตรงจุด",
+        histTag: "บันทึกในเครื่องอัตโนมัติ",
+        histTitle: "ประวัติการตรวจย้อนหลัง",
+        histDesc: "เปิดดูอาการและสูตรผสมยาที่เคยตรวจไว้ได้ทุกเมื่อ",
+        clearHist: "ล้างประวัติทั้งหมด",
+        histEmpty: 'ยังไม่มีประวัติการตรวจ — ลองกดตรวจภาพตัวอย่างในแท็บ "ตรวจโรค" ได้เลยครับ',
+        goScan: "ไปหน้าตรวจโรค",
+        histConf: "ความมั่นใจ",
+        viewDetails: "ดูรายละเอียด",
+        notCustardApple: "ภาพนี้ยังไม่ชัดเจนว่าเป็นใบหรือผลน้อยหน่า ลองถ่ายใหม่อีกครั้งนะครับ",
+        chatFallback: (name, treatment) => `สำหรับ ${name}: ${treatment}`
       },
-      "Blank Canker": {
-        th: "โรคแคงเคอร์ / จุดดำแข็ง (Blank Canker)",
-        part: "fruit",
-        risk: "med",
-        riskLabel: "เฝ้าระวัง",
-        conf: 89,
-        img: "../Dataset_Clean/Blank Canker/BlankCanker1.jpg",
-        symptoms: "รอยแผลสีน้ำตาลดำนูนแข็งหรือเป็นปื้นสีม่วงดำตามร่องตาน้อยหน่า ผิวผลหยาบกระด้าง ขยายขนาดช้าๆ",
-        prevention: "ระวังไม่ให้ผลเสียดสีกับกิ่งช่วงลมแรง ห่อผลตั้งแต่ขนาดเล็ก และตัดแต่งกิ่งเป็นโรค",
-        treatment: "ใช้สารคอปเปอร์ออกซีคลอไรด์ (Copper oxychloride) หรือ คาร์เบนดาซิม พ่นคลุมช่วงแตกใบอ่อนและติดผลเล็ก",
-        dosePer20L: 40,
-        unit: "กรัม",
-        drugName: "คอปเปอร์ออกซีคลอไรด์"
-      },
-      "Diplodia Rot": {
-        th: "โรคผลเน่าดิพโพลเดีย (Diplodia Rot)",
-        part: "fruit",
-        risk: "high",
-        riskLabel: "ความเสี่ยงสูง",
-        conf: 91,
-        img: "../Dataset_Clean/Diplodia Rot/DiplodiaRot1.jpg",
-        symptoms: "ผลเปลี่ยนเป็นสีดำคล้ำเริ่มจากขั้วหรือจุดบาดแผล เนื้อในเน่าแข็งหรือเละ และลามรวดเร็วหลังเก็บเกี่ยว",
-        prevention: "เก็บเกี่ยวอย่างระมัดระวังไม่ให้ผลช้ำ ตัดขั้วให้เรียบร้อย และไม่วางผลสัมผัสพื้นดิน",
-        treatment: "พ่นป้องกันด้วย คาร์เบนดาซิม หรือ โปรคลอราซ (Prochloraz) ก่อนเก็บเกี่ยวตามคำแนะนำฉลาก",
-        dosePer20L: 20,
-        unit: "มล.",
-        drugName: "โปรคลอราซ"
-      },
-      "Leaf spot on Leaves": {
-        th: "โรคใบจุด (Leaf Spot on Leaves)",
-        part: "leaf",
-        risk: "med",
-        riskLabel: "เฝ้าระวัง",
-        conf: 88,
-        img: "../Dataset_Clean/Leaf spot on Leaves/LeafspotLeaf1.jpg",
-        symptoms: "เกิดจุดสีน้ำตาลหรือดำกระจายบนแผ่นใบ ขอบแผลเหลือง หากระบาดหนักใบจะเหลืองร่วงเร็ว",
-        prevention: "เก็บใบที่ร่วงใต้โคนต้นออก ใส่ปุ๋ยบำรุงต้นให้แข็งแรง ไม่ให้น้ำขังโคน",
-        treatment: "พ่นด้วย แมนโคเซบ หรือ คอปเปอร์ไฮดรอกไซด์ เมื่อเริ่มพบจุดบนใบใหม่",
-        dosePer20L: 30,
-        unit: "กรัม",
-        drugName: "แมนโคเซบ 80% WP"
-      },
-      "Leaf spot on fruit": {
-        th: "โรคจุดบนผล (Leaf Spot on Fruit)",
-        part: "fruit",
-        risk: "med",
-        riskLabel: "เฝ้าระวัง",
-        conf: 86,
-        img: "../Dataset_Clean/Leaf spot on fruit/Leafspotfruit1.jpg",
-        symptoms: "จุดแผลขนาดเล็กสีดำหรือน้ำตาลเข้มกระจายตามผิวเปลือกผล ทำให้ผิวไม่สวย ลดราคาขาย",
-        prevention: "ห่อผลเมื่อผลมีขนาดเท่าไข่ไก่ และตัดแต่งกิ่งที่บังแสง",
-        treatment: "พ่นสารป้องกันเชื้อราในกลุ่ม อะซอกซีสโตรบิน หรือ แมนโคเซบ ช่วงติดผลอ่อน",
-        dosePer20L: 15,
-        unit: "มล.",
-        drugName: "อะซอกซีสโตรบิน"
-      },
-      "Mealy Bug": {
-        th: "เพลี้ยแป้งน้อยหน่า (Mealy Bug)",
-        part: "fruit",
-        risk: "high",
-        riskLabel: "ระบาดเร็ว",
-        conf: 95,
-        img: "../Dataset_Clean/Mealy Bug/MealyBug1.jpg",
-        symptoms: "พบกลุ่มแมลงตัวเล็กปกคลุมด้วยผงแป้งสีขาวตามร่องตาน้อยหน่าและซอกกิ่ง มักมีมดดำเดินตามและเกิดราดำตามมา",
-        prevention: "กำจัดมดที่เป็นพาหะบริเวณโคนต้น และตัดแต่งกิ่งที่มีเพลี้ยแป้งหนาแน่นไปทำลาย",
-        treatment: "พ่นน้ำแรงดันสูงล้างร่วมกับ ไวท์ออยล์ (White Oil) หรือ บิวเวอเรีย/บูโพรเฟซิน (Buprofezin) ช่วงเย็น",
-        dosePer20L: 40,
-        unit: "มล.",
-        drugName: "ไวท์ออยล์ + สารกำจัดเพลี้ย"
-      },
-      "Healthy_Fruit": {
-        th: "ผลน้อยหน่าปกติ (Healthy Fruit)",
-        part: "healthy",
-        risk: "ok",
-        riskLabel: "สุขภาพดี",
-        conf: 96,
-        img: "../Dataset_Clean/Healthy_Fruit/custardapple_005_jpg.rf.o646K2CmFJAtvyNPsMKR.jpg",
-        symptoms: "ผิวผลสีเขียวสม่ำเสมอ ร่องตาสมบูรณ์ ไม่พบรอยแผลดำหรือกลุ่มผงแป้งสีขาว",
-        prevention: "หมั่นตรวจดูร่องตาและใต้ใบสัปดาห์ละ 1-2 ครั้ง และห่อผลเพื่อป้องกันแมลงวันทอง/เพลี้ยแป้ง",
-        treatment: "ยังไม่จำเป็นต้องพ่นสารเคมี ดูแลให้น้ำและปุ๋ยตามระยะผลต่อไป",
-        dosePer20L: 0,
-        unit: "",
-        drugName: ""
-      },
-      "Healthy_Leaves": {
-        th: "ใบน้อยหน่าปกติ (Healthy Leaves)",
-        part: "healthy",
-        risk: "ok",
-        riskLabel: "สุขภาพดี",
-        conf: 94,
-        img: "../Dataset_Clean/Healthy_Leaves/IMG20241123163235.jpg",
-        symptoms: "ใบสีเขียวสมบูรณ์ เส้นใบชัดเจน ไม่มีจุดแผลสีน้ำตาล/ดำหรือคราบรา",
-        prevention: "รักษาความโปร่งของทรงพุ่มและกำจัดวัชพืชใต้โคนต้นสม่ำเสมอ",
-        treatment: "ยังไม่จำเป็นต้องพ่นสารเคมี",
-        dosePer20L: 0,
-        unit: "",
-        drugName: ""
+      en: {
+        pageTitle: "NACARE — Custard Apple Disease Diagnosis",
+        statusReady: "AI Custard Apple Diagnosis Ready · 8-Class Model",
+        statusAnalyzing: "Analyzing image with AI model...",
+        statusOffline: "AI server unreachable — showing sample preview",
+        brandSub: "Custard Apple Disease Assistant",
+        tabScan: "Scan",
+        tabDiseases: "Disease Guide",
+        tabHistory: "History",
+        scanTag: "Field-Ready · No Login Required",
+        scanTitle: "Diagnose Custard Apple Diseases from Photos",
+        scanDesc: "Take or upload a photo of a leaf or fruit to check symptoms, prevention tips, and spray mixing rates.",
+        uploadTitle: "Choose a custard apple leaf or fruit photo",
+        uploadSub: "Supports JPG, PNG or instant mobile camera capture",
+        pickBtn: "Take Photo / Choose Image",
+        sampleLabel: "Try with real sample photos from Dataset_Clean:",
+        samples: {
+          "Anthracnose": "Anthracnose",
+          "Mealy Bug": "Mealy Bug",
+          "Diplodia Rot": "Diplodia Rot",
+          "Leaf spot on Leaves": "Leaf Spot",
+          "Healthy_Fruit": "Healthy Fruit"
+        },
+        fbPrompt: "Result:",
+        fbYes: "Accurate",
+        fbNo: "Inaccurate",
+        fbSavedYes: "Feedback saved (Accurate) — thank you!",
+        fbSavedNo: "Feedback saved (Inaccurate) — thank you!",
+        confLabel: "Model confidence:",
+        lblSymptoms: "Symptoms",
+        lblPrevention: "Cause & Prevention",
+        lblTreatment: "Treatment & Fungicide / Bio-control",
+        calcTitle: "Spray Tank Mixing Calculator",
+        tank20: "20L Tank",
+        tank200: "200L Tank",
+        litersUnit: "L",
+        calcOutput: (liters, drugName, amount, unit, spoonStr) =>
+          `Water ${liters} L → mix ${drugName} approx. ${amount} ${unit}${spoonStr}`,
+        spoonApprox: (val, unit) => ` (~${val} ${unit})`,
+        chatHeading: "Ask Follow-Up Care & Spraying Questions",
+        quickQ1Text: "What if it rains?",
+        quickQ1Prompt: "What can I spray if it rains?",
+        quickQ2Text: "Pre-harvest interval?",
+        quickQ2Prompt: "How many days before harvest should I stop spraying?",
+        chatPlaceholder: "Type a follow-up question...",
+        chatSend: "Send",
+        typingLabel: "Typing reply",
+        linePrefix: "Or diagnose via LINE:",
+        lineLink: "Add LINE NaCare (@528anfcd)",
+        guideTag: "Orchard Reference Guide",
+        guideTitle: "Custard Apple Disease Encyclopedia",
+        guideDesc: "Compare real sample photos to spot issues early in your orchard.",
+        filterAll: "All",
+        filterFruit: "Fruit",
+        filterLeaf: "Leaves",
+        filterHealthy: "Healthy",
+        cardAction: "View care & spray calc →",
+        seasonTag: "Seasonal Watch",
+        seasonTitle: "Seasonal Disease Risks",
+        seasonDesc: "Stay ahead of common outbreaks each season with targeted prevention.",
+        histTag: "Saved Locally",
+        histTitle: "Diagnosis History",
+        histDesc: "Revisit past scans, symptoms, and spray calculations anytime.",
+        clearHist: "Clear All History",
+        histEmpty: 'No scan history yet — try a sample photo in the "Scan" tab.',
+        goScan: "Go to Scan",
+        histConf: "Confidence",
+        viewDetails: "View Details",
+        notCustardApple: "This image is not clearly a custard apple leaf or fruit. Please try another photo.",
+        chatFallback: (name, treatment) => `For ${name}: ${treatment}`
       }
     };
 
+    const DISEASES = {
+      "Anthracnose": {
+        part: "fruit",
+        risk: "high",
+        conf: 92,
+        img: "../Dataset_Clean/Anthracnose/Anthracnose1.jpg",
+        dosePer20L: 30,
+        th: {
+          name: "โรคแอนแทรคโนส (Anthracnose)",
+          riskLabel: "ความเสี่ยงสูง",
+          symptoms: "แผลสีน้ำตาลเข้มถึงดำยุบตัวบนผิวผลหรือกิ่งอ่อน ช่วงชื้นจะเห็นกลุ่มสปอร์สีส้มชมพู และทำให้ผลเน่าแห้งติดต้น",
+          prevention: "ตัดแต่งกิ่งให้โปร่ง เก็บผลเน่าที่ร่วงไปเผาทำลาย ลดความชื้นสะสมในทรงพุ่ม",
+          treatment: "พ่นสารป้องกันกำจัดเชื้อรา เช่น แมนโคเซบ (Mancozeb) หรือ อะซอกซีสโตรบิน (Azoxystrobin) สลับกลุ่มยา หยุดพ่นก่อนเก็บเกี่ยว 7-14 วัน",
+          unit: "กรัม",
+          spoonUnit: "ช้อนแกง",
+          drugName: "แมนโคเซบ 80% WP"
+        },
+        en: {
+          name: "Anthracnose",
+          riskLabel: "High Risk",
+          symptoms: "Sunken dark-brown to black lesions on fruit skin or young shoots; pinkish-orange spore masses appear in humid weather, causing mummified fruit.",
+          prevention: "Prune canopy for airflow, collect and destroy fallen infected fruit, and reduce excess humidity.",
+          treatment: "Rotate fungicides such as Mancozeb or Azoxystrobin. Stop spraying 7–14 days before harvest.",
+          unit: "g",
+          spoonUnit: "tbsp",
+          drugName: "Mancozeb 80% WP"
+        }
+      },
+      "Blank Canker": {
+        part: "fruit",
+        risk: "med",
+        conf: 89,
+        img: "../Dataset_Clean/Blank Canker/BlankCanker1.jpg",
+        dosePer20L: 40,
+        th: {
+          name: "โรคแคงเคอร์ / จุดดำแข็ง (Blank Canker)",
+          riskLabel: "เฝ้าระวัง",
+          symptoms: "รอยแผลสีน้ำตาลดำนูนแข็งหรือเป็นปื้นสีม่วงดำตามร่องตาน้อยหน่า ผิวผลหยาบกระด้าง ขยายขนาดช้าๆ",
+          prevention: "ระวังไม่ให้ผลเสียดสีกับกิ่งช่วงลมแรง ห่อผลตั้งแต่ขนาดเล็ก และตัดแต่งกิ่งเป็นโรค",
+          treatment: "ใช้สารคอปเปอร์ออกซีคลอไรด์ (Copper oxychloride) หรือ คาร์เบนดาซิม พ่นคลุมช่วงแตกใบอ่อนและติดผลเล็ก",
+          unit: "กรัม",
+          spoonUnit: "ช้อนแกง",
+          drugName: "คอปเปอร์ออกซีคลอไรด์"
+        },
+        en: {
+          name: "Blank Canker",
+          riskLabel: "Monitor",
+          symptoms: "Hard raised dark-brown scabs or purplish-black patches along fruit eye crevices, making skin rough and expanding slowly.",
+          prevention: "Prevent branch rubbing in strong winds, bag young fruit early, and prune infected twigs.",
+          treatment: "Apply Copper oxychloride or Carbendazim during new leaf flush and early fruit set.",
+          unit: "g",
+          spoonUnit: "tbsp",
+          drugName: "Copper oxychloride"
+        }
+      },
+      "Diplodia Rot": {
+        part: "fruit",
+        risk: "high",
+        conf: 91,
+        img: "../Dataset_Clean/Diplodia Rot/DiplodiaRot1.jpg",
+        dosePer20L: 20,
+        th: {
+          name: "โรคผลเน่าดิพโพลเดีย (Diplodia Rot)",
+          riskLabel: "ความเสี่ยงสูง",
+          symptoms: "ผลเปลี่ยนเป็นสีดำคล้ำเริ่มจากขั้วหรือจุดบาดแผล เนื้อในเน่าแข็งหรือเละ และลามรวดเร็วหลังเก็บเกี่ยว",
+          prevention: "เก็บเกี่ยวอย่างระมัดระวังไม่ให้ผลช้ำ ตัดขั้วให้เรียบร้อย และไม่วางผลสัมผัสพื้นดิน",
+          treatment: "พ่นป้องกันด้วย คาร์เบนดาซิม หรือ โปรคลอราซ (Prochloraz) ก่อนเก็บเกี่ยวตามคำแนะนำฉลาก",
+          unit: "มล.",
+          spoonUnit: "ช้อนโต๊ะ",
+          drugName: "โปรคลอราซ"
+        },
+        en: {
+          name: "Diplodia Rot",
+          riskLabel: "High Risk",
+          symptoms: "Fruit turns dark black starting from the stem end or wounds; inner flesh rots firm or soft and spreads rapidly post-harvest.",
+          prevention: "Harvest carefully to avoid bruising, trim stems cleanly, and keep fruit off bare soil.",
+          treatment: "Spray preventively with Carbendazim or Prochloraz before harvest per label directions.",
+          unit: "ml",
+          spoonUnit: "tbsp",
+          drugName: "Prochloraz"
+        }
+      },
+      "Leaf spot on Leaves": {
+        part: "leaf",
+        risk: "med",
+        conf: 88,
+        img: "../Dataset_Clean/Leaf spot on Leaves/LeafspotLeaf1.jpg",
+        dosePer20L: 30,
+        th: {
+          name: "โรคใบจุด (Leaf Spot on Leaves)",
+          riskLabel: "เฝ้าระวัง",
+          symptoms: "เกิดจุดสีน้ำตาลหรือดำกระจายบนแผ่นใบ ขอบแผลเหลือง หากระบาดหนักใบจะเหลืองร่วงเร็ว",
+          prevention: "เก็บใบที่ร่วงใต้โคนต้นออก ใส่ปุ๋ยบำรุงต้นให้แข็งแรง ไม่ให้น้ำขังโคน",
+          treatment: "พ่นด้วย แมนโคเซบ หรือ คอปเปอร์ไฮดรอกไซด์ เมื่อเริ่มพบจุดบนใบใหม่",
+          unit: "กรัม",
+          spoonUnit: "ช้อนแกง",
+          drugName: "แมนโคเซบ 80% WP"
+        },
+        en: {
+          name: "Leaf Spot on Leaves",
+          riskLabel: "Monitor",
+          symptoms: "Brown or black spots scattered across leaf blades with yellow halos; severe cases cause premature yellowing and leaf drop.",
+          prevention: "Clear fallen leaves under trees, fertilize for strong vigor, and avoid waterlogging.",
+          treatment: "Spray Mancozeb or Copper hydroxide when spots first appear on new foliage.",
+          unit: "g",
+          spoonUnit: "tbsp",
+          drugName: "Mancozeb 80% WP"
+        }
+      },
+      "Leaf spot on fruit": {
+        part: "fruit",
+        risk: "med",
+        conf: 86,
+        img: "../Dataset_Clean/Leaf spot on fruit/Leafspotfruit1.jpg",
+        dosePer20L: 15,
+        th: {
+          name: "โรคจุดบนผล (Leaf Spot on Fruit)",
+          riskLabel: "เฝ้าระวัง",
+          symptoms: "จุดแผลขนาดเล็กสีดำหรือน้ำตาลเข้มกระจายตามผิวเปลือกผล ทำให้ผิวไม่สวย ลดราคาขาย",
+          prevention: "ห่อผลเมื่อผลมีขนาดเท่าไข่ไก่ และตัดแต่งกิ่งที่บังแสง",
+          treatment: "พ่นสารป้องกันเชื้อราในกลุ่ม อะซอกซีสโตรบิน หรือ แมนโคเซบ ช่วงติดผลอ่อน",
+          unit: "มล.",
+          spoonUnit: "ช้อนโต๊ะ",
+          drugName: "อะซอกซีสโตรบิน"
+        },
+        en: {
+          name: "Leaf Spot on Fruit",
+          riskLabel: "Monitor",
+          symptoms: "Small black or dark-brown spots scattered across the fruit peel, blemishing appearance and lowering market grade.",
+          prevention: "Bag fruit at egg size and prune shaded overlapping branches.",
+          treatment: "Apply Azoxystrobin or Mancozeb during early fruit development.",
+          unit: "ml",
+          spoonUnit: "tbsp",
+          drugName: "Azoxystrobin"
+        }
+      },
+      "Mealy Bug": {
+        part: "fruit",
+        risk: "high",
+        conf: 95,
+        img: "../Dataset_Clean/Mealy Bug/MealyBug1.jpg",
+        dosePer20L: 40,
+        th: {
+          name: "เพลี้ยแป้งน้อยหน่า (Mealy Bug)",
+          riskLabel: "ระบาดเร็ว",
+          symptoms: "พบกลุ่มแมลงตัวเล็กปกคลุมด้วยผงแป้งสีขาวตามร่องตาน้อยหน่าและซอกกิ่ง มักมีมดดำเดินตามและเกิดราดำตามมา",
+          prevention: "กำจัดมดที่เป็นพาหะบริเวณโคนต้น และตัดแต่งกิ่งที่มีเพลี้ยแป้งหนาแน่นไปทำลาย",
+          treatment: "พ่นน้ำแรงดันสูงล้างร่วมกับ ไวท์ออยล์ (White Oil) หรือ บิวเวอเรีย/บูโพรเฟซิน (Buprofezin) ช่วงเย็น",
+          unit: "มล.",
+          spoonUnit: "ช้อนโต๊ะ",
+          drugName: "ไวท์ออยล์ + สารกำจัดเพลี้ย"
+        },
+        en: {
+          name: "Mealy Bug",
+          riskLabel: "Fast Spread",
+          symptoms: "Clusters of small white powdery insects in fruit crevices and twig junctions, often accompanied by ants and black sooty mold.",
+          prevention: "Control ant colonies at the trunk base and prune heavily infested shoots.",
+          treatment: "Wash with high-pressure water and spray White Oil or Beauveria / Buprofezin in the evening.",
+          unit: "ml",
+          spoonUnit: "tbsp",
+          drugName: "White Oil + Insecticide"
+        }
+      },
+      "Healthy_Fruit": {
+        part: "healthy",
+        risk: "ok",
+        conf: 96,
+        img: "../Dataset_Clean/Healthy_Fruit/custardapple_005_jpg.rf.o646K2CmFJAtvyNPsMKR.jpg",
+        dosePer20L: 0,
+        th: {
+          name: "ผลน้อยหน่าปกติ (Healthy Fruit)",
+          riskLabel: "สุขภาพดี",
+          symptoms: "ผิวผลสีเขียวสม่ำเสมอ ร่องตาสมบูรณ์ ไม่พบรอยแผลดำหรือกลุ่มผงแป้งสีขาว",
+          prevention: "หมั่นตรวจดูร่องตาและใต้ใบสัปดาห์ละ 1-2 ครั้ง และห่อผลเพื่อป้องกันแมลงวันทอง/เพลี้ยแป้ง",
+          treatment: "ยังไม่จำเป็นต้องพ่นสารเคมี ดูแลให้น้ำและปุ๋ยตามระยะผลต่อไป",
+          unit: "",
+          spoonUnit: "",
+          drugName: ""
+        },
+        en: {
+          name: "Healthy Fruit",
+          riskLabel: "Healthy",
+          symptoms: "Even green peel with well-formed eye segments, free of dark lesions or white powdery mealybugs.",
+          prevention: "Inspect fruit crevices and leaf undersides 1–2 times weekly and bag fruit against fruit flies and mealybugs.",
+          treatment: "No chemical spray needed. Continue regular watering and balanced fertilization.",
+          unit: "",
+          spoonUnit: "",
+          drugName: ""
+        }
+      },
+      "Healthy_Leaves": {
+        part: "healthy",
+        risk: "ok",
+        conf: 94,
+        img: "../Dataset_Clean/Healthy_Leaves/IMG20241123163235.jpg",
+        dosePer20L: 0,
+        th: {
+          name: "ใบน้อยหน่าปกติ (Healthy Leaves)",
+          riskLabel: "สุขภาพดี",
+          symptoms: "ใบสีเขียวสมบูรณ์ เส้นใบชัดเจน ไม่มีจุดแผลสีน้ำตาล/ดำหรือคราบรา",
+          prevention: "รักษาความโปร่งของทรงพุ่มและกำจัดวัชพืชใต้โคนต้นสม่ำเสมอ",
+          treatment: "ยังไม่จำเป็นต้องพ่นสารเคมี",
+          unit: "",
+          spoonUnit: "",
+          drugName: ""
+        },
+        en: {
+          name: "Healthy Leaves",
+          riskLabel: "Healthy",
+          symptoms: "Vibrant green leaves with clear veins and no brown/black spots or fungal residue.",
+          prevention: "Keep canopy open for airflow and clear weeds around the tree base regularly.",
+          treatment: "No chemical spray needed.",
+          unit: "",
+          spoonUnit: "",
+          drugName: ""
+        }
+      }
+    };
+
+    const SEASONS_FALLBACK = {
+      th: [
+        {
+          name: "ฤดูฝน (พ.ค.–ต.ค.)",
+          summary: "เฝ้าระวังแอนแทรคโนส ผลเน่าดิพโพลเดีย และใบจุด",
+          tip: "ความชื้นสูงทำให้เชื้อราลามไว ควรตัดแต่งกิ่งให้โปร่ง เก็บผลร่วงทิ้ง และพ่นป้องกันก่อนฝนชุก"
+        },
+        {
+          name: "ฤดูหนาว (พ.ย.–ก.พ.)",
+          summary: "เฝ้าระวังเพลี้ยแป้ง และจุดดำแข็งช่วงอากาศแห้ง",
+          tip: "ลมหนาวและอากาศแห้งเหมาะกับเพลี้ยแป้ง หมั่นตรวจร่องตาผลและกำจัดมดพาหะใต้โคนต้น"
+        },
+        {
+          name: "ฤดูร้อน (มี.ค.–เม.ย.)",
+          summary: "เฝ้าระวังเพลี้ยแป้งระบาดหนัก และแผลเสียดสีจากลมแรง",
+          tip: "ห่อผลตั้งแต่ขนาดเล็ก ให้น้ำสม่ำเสมอ และพ่นไวท์ออยล์ช่วงเย็นหากเริ่มพบเพลี้ยแป้ง"
+        }
+      ],
+      en: [
+        {
+          name: "Rainy Season (May–Oct)",
+          summary: "High risk of Anthracnose, Diplodia Rot & Leaf Spot",
+          tip: "High humidity accelerates fungal spread. Prune for airflow, remove fallen fruit, and spray preventively."
+        },
+        {
+          name: "Cool / Dry Season (Nov–Feb)",
+          summary: "Watch for Mealy Bugs & Blank Canker",
+          tip: "Dry breezes favor mealybugs. Inspect fruit crevices regularly and control ant trails at the trunk."
+        },
+        {
+          name: "Hot Season (Mar–Apr)",
+          summary: "Peak Mealy Bug spread & wind-rub blemishes",
+          tip: "Bag young fruit early, maintain steady irrigation, and spray White Oil in the evening at first sign of pests."
+        }
+      ]
+    };
+
+    let currentLang = localStorage.getItem("nacare_lang") === "en" ? "en" : "th";
     let currentKey = null;
+    let currentConf = undefined;
+    let currentExtraNote = undefined;
+    let currentFeedback = null; // null | true | false
+    let currentPartFilter = "all";
+    let statusState = "ready"; // "ready" | "analyzing" | "offline"
+    let cachedThaiSeasons = null;
+
+    function t() {
+      return I18N[currentLang];
+    }
+
+    function getDiseaseText(key) {
+      const d = DISEASES[key];
+      return d ? d[currentLang] : null;
+    }
+
+    function applyTranslations() {
+      const tr = t();
+      document.documentElement.lang = currentLang;
+      document.title = tr.pageTitle;
+
+      document.querySelectorAll(".lang-btn").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.lang === currentLang);
+      });
+
+      document.querySelectorAll("[data-i18n]").forEach(el => {
+        const key = el.dataset.i18n;
+        if (tr[key] !== undefined) el.textContent = tr[key];
+      });
+
+      document.querySelectorAll("[data-sample]").forEach(btn => {
+        const sKey = btn.dataset.sample;
+        if (tr.samples[sKey]) btn.textContent = tr.samples[sKey];
+      });
+
+      const statusBanner = document.getElementById("statusBanner");
+      if (statusState === "analyzing") statusBanner.textContent = tr.statusAnalyzing;
+      else if (statusState === "offline") statusBanner.textContent = tr.statusOffline;
+      else statusBanner.textContent = tr.statusReady;
+
+      const q1 = document.getElementById("quickQ1");
+      const q2 = document.getElementById("quickQ2");
+      if (q1) {
+        q1.textContent = tr.quickQ1Text;
+        q1.dataset.q = tr.quickQ1Prompt;
+      }
+      if (q2) {
+        q2.textContent = tr.quickQ2Text;
+        q2.dataset.q = tr.quickQ2Prompt;
+      }
+
+      const chatInp = document.getElementById("chatInput");
+      if (chatInp) chatInp.placeholder = tr.chatPlaceholder;
+
+      const customLiters = document.getElementById("customLiters");
+      if (customLiters) {
+        customLiters.setAttribute("aria-label", currentLang === "en" ? "Water volume (L)" : "ปริมาตรน้ำ (ลิตร)");
+      }
+    }
+
+    function setLanguage(lang, animate = true) {
+      const next = lang === "en" ? "en" : "th";
+      if (next === currentLang && animate) return;
+      currentLang = next;
+      localStorage.setItem("nacare_lang", currentLang);
+
+      const mainEl = document.querySelector("main");
+      const runUpdate = () => {
+        applyTranslations();
+        renderDiseases(currentPartFilter);
+        renderSeasons();
+        renderHistory();
+        if (currentKey && document.getElementById("resultCard").style.display !== "none") {
+          refreshActiveResult();
+        }
+      };
+
+      if (!animate || !mainEl) {
+        runUpdate();
+        return;
+      }
+
+      mainEl.classList.add("lang-switching");
+      setTimeout(() => {
+        runUpdate();
+        requestAnimationFrame(() => {
+          mainEl.classList.remove("lang-switching");
+        });
+      }, 110);
+    }
+
+    document.querySelectorAll(".lang-btn").forEach(btn => {
+      btn.addEventListener("click", () => setLanguage(btn.dataset.lang, true));
+    });
 
     // Tab switching
     function switchTab(tabName) {
@@ -1162,21 +1631,24 @@
 
     async function predictWithBackend(blob, filename, previewUrl) {
       const statusBanner = document.getElementById("statusBanner");
-      statusBanner.textContent = "กำลังวิเคราะห์ภาพด้วยโมเดล AI...";
+      statusState = "analyzing";
+      statusBanner.textContent = t().statusAnalyzing;
       try {
         const fd = new FormData();
         fd.append("file", blob, filename || "image.jpg");
         const res = await fetch("/api/predict", { method: "POST", body: fd });
         if (!res.ok) throw new Error("predict_failed");
         const data = await res.json();
-        statusBanner.textContent = "ระบบ AI ตรวจโรคน้อยหน่าพร้อมใช้งาน · โมเดล 8 คลาส";
+        statusState = "ready";
+        statusBanner.textContent = t().statusReady;
         if (!data.is_custard_apple || !data.disease_id || !DISEASES[data.disease_id]) {
-          alert(data.note || "ภาพนี้ยังไม่ชัดเจนว่าเป็นใบหรือผลน้อยหน่า ลองถ่ายใหม่อีกครั้งนะครับ");
+          alert(data.note || t().notCustardApple);
           return;
         }
         showResult(data.disease_id, previewUrl, data.confidence_pct, data.note);
       } catch (err) {
-        statusBanner.textContent = "เชื่อมต่อเซิร์ฟเวอร์ AI ไม่ได้ — แสดงผลตัวอย่างแทน";
+        statusState = "offline";
+        statusBanner.textContent = t().statusOffline;
         showResult("Anthracnose", previewUrl);
       }
     }
@@ -1212,24 +1684,23 @@
       });
     });
 
-    function showResult(key, imgSrc, customConf, extraNote) {
-      currentKey = key;
-      const d = DISEASES[key];
-      const conf = customConf !== undefined ? Math.round(customConf * 10) / 10 : d.conf;
-      const resultCard = document.getElementById("resultCard");
-      resultCard.style.display = "block";
-      document.getElementById("resImg").src = imgSrc;
+    function refreshActiveResult() {
+      if (!currentKey) return;
+      const d = DISEASES[currentKey];
+      const dt = getDiseaseText(currentKey);
+      const conf = currentConf !== undefined ? Math.round(currentConf * 10) / 10 : d.conf;
 
       const badge = document.getElementById("resBadge");
-      badge.textContent = d.riskLabel;
+      badge.textContent = dt.riskLabel;
       badge.className = "badge " + (d.risk === "high" ? "badge-high" : d.risk === "med" ? "badge-med" : "badge-ok");
 
-      document.getElementById("resTitle").textContent = d.th;
-      document.getElementById("resConfText").textContent = `ความมั่นใจของโมเดล: ${conf}%` + (extraNote ? ` · ${extraNote}` : "");
+      document.getElementById("resTitle").textContent = dt.name;
+      document.getElementById("resConfText").textContent =
+        `${t().confLabel} ${conf}%` + (currentExtraNote ? ` · ${currentExtraNote}` : "");
       document.getElementById("resConfBar").style.width = `${Math.min(100, conf)}%`;
-      document.getElementById("resSymptoms").textContent = d.symptoms;
-      document.getElementById("resPrevention").textContent = d.prevention;
-      document.getElementById("resTreatment").textContent = d.treatment;
+      document.getElementById("resSymptoms").textContent = dt.symptoms;
+      document.getElementById("resPrevention").textContent = dt.prevention;
+      document.getElementById("resTreatment").textContent = dt.treatment;
 
       const calcBox = document.getElementById("calcBox");
       if (d.dosePer20L > 0) {
@@ -1239,11 +1710,32 @@
         calcBox.style.display = "none";
       }
 
+      if (currentFeedback === true) {
+        document.getElementById("fbMsg").textContent = t().fbSavedYes;
+      } else if (currentFeedback === false) {
+        document.getElementById("fbMsg").textContent = t().fbSavedNo;
+      }
+    }
+
+    function showResult(key, imgSrc, customConf, extraNote) {
+      currentKey = key;
+      currentConf = customConf;
+      currentExtraNote = extraNote;
+      currentFeedback = null;
+      const d = DISEASES[key];
+      const dt = getDiseaseText(key);
+      const conf = customConf !== undefined ? Math.round(customConf * 10) / 10 : d.conf;
+      const resultCard = document.getElementById("resultCard");
+      resultCard.style.display = "block";
+      document.getElementById("resImg").src = imgSrc;
+
       document.getElementById("fbYes").classList.remove("picked");
       document.getElementById("fbNo").classList.remove("picked");
       document.getElementById("fbMsg").textContent = "";
       document.getElementById("chatLog").innerHTML = "";
-      saveHistory(key, d.th, conf, imgSrc);
+
+      refreshActiveResult();
+      saveHistory(key, dt.name, conf, imgSrc);
       resultCard.scrollIntoView({ behavior: "smooth", block: "start" });
     }
 
@@ -1251,14 +1743,16 @@
     function updateCalc(liters) {
       if (!currentKey) return;
       const d = DISEASES[currentKey];
+      const dt = getDiseaseText(currentKey);
       if (!d.dosePer20L) return;
       const rawAmt = (d.dosePer20L / 20) * liters;
       const amount = rawAmt.toFixed(1).replace(/\.0$/, "");
-      const spoonVal = d.unit === "กรัม" ? (rawAmt / 10) : (rawAmt / 15);
-      const spoonUnit = d.unit === "กรัม" ? "ช้อนแกง" : "ช้อนโต๊ะ";
-      const spoonStr = spoonVal >= 0.5 ? ` (ประมาณ ${spoonVal.toFixed(1).replace(/\.0$/, "")} ${spoonUnit})` : "";
+      const spoonVal = d.th.unit === "กรัม" ? (rawAmt / 10) : (rawAmt / 15);
+      const spoonStr = spoonVal >= 0.5
+        ? t().spoonApprox(spoonVal.toFixed(1).replace(/\.0$/, ""), dt.spoonUnit)
+        : "";
       document.getElementById("calcResult").textContent =
-        `ใช้น้ำ ${liters} ลิตร → ผสม ${d.drugName} ประมาณ ${amount} ${d.unit}${spoonStr}`;
+        t().calcOutput(liters, dt.drugName, amount, dt.unit, spoonStr);
     }
 
     document.querySelectorAll(".tank-btn").forEach(btn => {
@@ -1294,7 +1788,7 @@
       const log = document.getElementById("chatLog");
       const div = document.createElement("div");
       div.className = "msg msg-bot typing-bubble";
-      div.setAttribute("aria-label", "กำลังพิมพ์คำตอบ");
+      div.setAttribute("aria-label", t().typingLabel);
       div.innerHTML = '<span class="typing-dot"></span><span class="typing-dot"></span><span class="typing-dot"></span>';
       log.appendChild(div);
       scrollChatToBottom(log);
@@ -1308,7 +1802,7 @@
         const res = await fetch("/api/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ question: q, disease_id: currentKey }),
+          body: JSON.stringify({ question: q, disease_id: currentKey, lang: currentLang }),
         });
         if (!res.ok) throw new Error("chat_failed");
         const data = await res.json();
@@ -1316,8 +1810,8 @@
         addChatMsg(data.answer, "bot");
       } catch {
         typingEl.remove();
-        const d = DISEASES[currentKey];
-        addChatMsg(`สำหรับ ${d.th}: ${d.treatment}`, "bot");
+        const dt = getDiseaseText(currentKey);
+        addChatMsg(t().chatFallback(dt.name, dt.treatment), "bot");
       }
     }
     document.querySelectorAll(".quick-q").forEach(btn => {
@@ -1342,32 +1836,36 @@
       } catch {}
     }
     document.getElementById("fbYes").addEventListener("click", () => {
+      currentFeedback = true;
       document.getElementById("fbYes").classList.add("picked");
       document.getElementById("fbNo").classList.remove("picked");
-      document.getElementById("fbMsg").textContent = "บันทึกแล้ว (ผลตรวจตรง) — ขอบคุณครับ";
+      document.getElementById("fbMsg").textContent = t().fbSavedYes;
       sendFeedback(true);
     });
     document.getElementById("fbNo").addEventListener("click", () => {
+      currentFeedback = false;
       document.getElementById("fbNo").classList.add("picked");
       document.getElementById("fbYes").classList.remove("picked");
-      document.getElementById("fbMsg").textContent = "บันทึกแล้ว (ไม่ตรง) — ขอบคุณครับ";
+      document.getElementById("fbMsg").textContent = t().fbSavedNo;
       sendFeedback(false);
     });
 
     // Disease Encyclopedia
-    function renderDiseases(partFilter = "all") {
+    function renderDiseases(partFilter = currentPartFilter) {
+      currentPartFilter = partFilter;
       const grid = document.getElementById("diseaseGrid");
       grid.innerHTML = "";
       Object.entries(DISEASES).forEach(([key, d]) => {
         if (partFilter !== "all" && d.part !== partFilter) return;
+        const dt = d[currentLang];
         const card = document.createElement("div");
         card.className = "card disease-card";
         card.innerHTML = `
-          <img src="${d.img}" alt="${d.th}" loading="lazy" />
-          <div><span class="badge ${d.risk === "high" ? "badge-high" : d.risk === "med" ? "badge-med" : "badge-ok"}">${d.riskLabel}</span></div>
-          <h3>${d.th}</h3>
-          <p>${d.symptoms}</p>
-          <button type="button" class="card-action-link" onclick="openFromHistory('${key}')">ดูวิธีดูแลและคำนวณยา →</button>
+          <img src="${d.img}" alt="${dt.name}" loading="lazy" />
+          <div><span class="badge ${d.risk === "high" ? "badge-high" : d.risk === "med" ? "badge-med" : "badge-ok"}">${dt.riskLabel}</span></div>
+          <h3>${dt.name}</h3>
+          <p>${dt.symptoms}</p>
+          <button type="button" class="card-action-link" onclick="openFromHistory('${key}')">${t().cardAction}</button>
         `;
         grid.appendChild(card);
       });
@@ -1379,32 +1877,39 @@
         renderDiseases(btn.dataset.part);
       });
     });
-    renderDiseases();
 
     async function renderSeasons() {
       const wrap = document.getElementById("seasonGrid");
       if (!wrap) return;
-      try {
-        const res = await fetch("/api/diseases");
-        const data = await res.json();
-        wrap.innerHTML = (data.seasons || []).map(s => `
-          <div class="card disease-card">
-            <div><span class="badge badge-med">${s.name}</span></div>
-            <h3>${s.summary}</h3>
-            <p>${s.tip}</p>
-          </div>
-        `).join("");
-      } catch {
-        wrap.innerHTML = "";
+      let seasons = SEASONS_FALLBACK[currentLang];
+      if (currentLang === "th") {
+        if (cachedThaiSeasons) {
+          seasons = cachedThaiSeasons;
+        } else {
+          try {
+            const res = await fetch("/api/diseases");
+            const data = await res.json();
+            if (Array.isArray(data.seasons) && data.seasons.length) {
+              cachedThaiSeasons = data.seasons;
+              seasons = cachedThaiSeasons;
+            }
+          } catch {}
+        }
       }
+      wrap.innerHTML = seasons.map(s => `
+        <div class="card disease-card">
+          <div><span class="badge badge-med">${s.name}</span></div>
+          <h3>${s.summary}</h3>
+          <p>${s.tip}</p>
+        </div>
+      `).join("");
     }
-    renderSeasons();
 
     // LocalStorage History
     const HIST_KEY = "nacare_preview_history_v1";
     function saveHistory(key, title, conf, img) {
       const list = JSON.parse(localStorage.getItem(HIST_KEY) || "[]");
-      list.unshift({ key, title, conf, img, time: new Date().toLocaleString("th-TH") });
+      list.unshift({ key, title, conf, img, time: new Date().toLocaleString(currentLang === "en" ? "en-US" : "th-TH") });
       localStorage.setItem(HIST_KEY, JSON.stringify(list.slice(0, 15)));
     }
     function renderHistory() {
@@ -1413,24 +1918,27 @@
       if (!list.length) {
         wrap.innerHTML = `
           <div class="card" style="text-align:center; padding:28px 16px;">
-            <p class="muted" style="margin:0 0 12px;">ยังไม่มีประวัติการตรวจ — ลองกดตรวจภาพตัวอย่างในแท็บ "ตรวจโรค" ได้เลยครับ</p>
-            <button type="button" class="btn-outline" onclick="switchTab('scan')">ไปหน้าตรวจโรค</button>
+            <p class="muted" style="margin:0 0 12px;">${t().histEmpty}</p>
+            <button type="button" class="btn-outline" onclick="switchTab('scan')">${t().goScan}</button>
           </div>
         `;
         return;
       }
-      wrap.innerHTML = list.map(item => `
-        <div class="card history-item">
-          <div class="history-left">
-            <img class="history-thumb" src="${item.img}" alt="" />
-            <div class="history-meta">
-              <strong>${item.title}</strong>
-              <div class="muted">ความมั่นใจ ${item.conf}% · ${item.time}</div>
+      wrap.innerHTML = list.map(item => {
+        const displayTitle = (DISEASES[item.key] && DISEASES[item.key][currentLang].name) || item.title;
+        return `
+          <div class="card history-item">
+            <div class="history-left">
+              <img class="history-thumb" src="${item.img}" alt="" />
+              <div class="history-meta">
+                <strong>${displayTitle}</strong>
+                <div class="muted">${t().histConf} ${item.conf}% · ${item.time}</div>
+              </div>
             </div>
+            <button type="button" class="btn-outline" onclick="openFromHistory('${item.key}')">${t().viewDetails}</button>
           </div>
-          <button type="button" class="btn-outline" onclick="openFromHistory('${item.key}')">ดูรายละเอียด</button>
-        </div>
-      `).join("");
+        `;
+      }).join("");
     }
     window.switchTab = switchTab;
     window.openFromHistory = (key) => {
@@ -1444,6 +1952,10 @@
       localStorage.removeItem(HIST_KEY);
       renderHistory();
     });
+
+    // Initialize UI in persisted language
+    setLanguage(currentLang, false);
+
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("./sw.js").catch(() => {});
     }

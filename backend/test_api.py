@@ -74,6 +74,25 @@ def test_chat_fallback(monkeypatch):
     assert "300" in res.json()["answer"]
 
 
+def test_chat_fallback_english(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+    res = client.post(
+        "/api/chat",
+        json={"question": "How much for a 200L tank?", "disease_id": "Anthracnose", "lang": "en"},
+    )
+    assert res.status_code == 200
+    ans = res.json()["answer"]
+    assert "300 g" in ans
+    assert "Anthracnose" in ans
+
+    res_generic = client.post(
+        "/api/chat",
+        json={"question": "How can I care for my orchard?", "lang": "en"},
+    )
+    assert res_generic.status_code == 200
+    assert "custard apple" in res_generic.json()["answer"].lower()
+
+
 def test_feedback():
     res = client.post(
         "/api/feedback",

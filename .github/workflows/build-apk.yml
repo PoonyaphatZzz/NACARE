@@ -17,7 +17,7 @@ jobs:
           java-version: '17'
       - name: Install Capacitor dependencies
         working-directory: mobile
-        run: npm install
+        run: npm install && npx cap sync android
       - name: Build Debug APK
         working-directory: mobile/android
         run: chmod +x gradlew && ./gradlew assembleDebug

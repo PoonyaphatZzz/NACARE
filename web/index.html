@@ -6,6 +6,8 @@
   <meta name="theme-color" content="#1B4332" />
   <title>NACARE — ตรวจวินิจฉัยโรคน้อยหน่า</title>
   <link rel="icon" type="image/png" href="./logo.png" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./logo.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -953,6 +955,9 @@
             <input type="text" id="chatInput" placeholder="พิมพ์คำถามเพิ่มเติม..." />
             <button type="submit" class="btn-primary chat-send-btn">ส่ง</button>
           </form>
+          <p class="muted" style="margin:10px 0 0; font-size:0.82rem;">
+            หรือส่งรูปตรวจทาง LINE: <a href="https://line.me/R/ti/p/@528anfcd" target="_blank" rel="noopener" style="color:var(--green-mid); font-weight:600;">เพิ่มเพื่อน LINE NaCare (@528anfcd)</a>
+          </p>
         </div>
       </div>
     </section>
@@ -1247,9 +1252,13 @@
       if (!currentKey) return;
       const d = DISEASES[currentKey];
       if (!d.dosePer20L) return;
-      const amount = ((d.dosePer20L / 20) * liters).toFixed(1).replace(/\.0$/, "");
+      const rawAmt = (d.dosePer20L / 20) * liters;
+      const amount = rawAmt.toFixed(1).replace(/\.0$/, "");
+      const spoonVal = d.unit === "กรัม" ? (rawAmt / 10) : (rawAmt / 15);
+      const spoonUnit = d.unit === "กรัม" ? "ช้อนแกง" : "ช้อนโต๊ะ";
+      const spoonStr = spoonVal >= 0.5 ? ` (ประมาณ ${spoonVal.toFixed(1).replace(/\.0$/, "")} ${spoonUnit})` : "";
       document.getElementById("calcResult").textContent =
-        `ใช้น้ำ ${liters} ลิตร → ผสม ${d.drugName} ประมาณ ${amount} ${d.unit}`;
+        `ใช้น้ำ ${liters} ลิตร → ผสม ${d.drugName} ประมาณ ${amount} ${d.unit}${spoonStr}`;
     }
 
     document.querySelectorAll(".tank-btn").forEach(btn => {
@@ -1435,6 +1444,9 @@
       localStorage.removeItem(HIST_KEY);
       renderHistory();
     });
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
   </script>
 </body>
 </html>

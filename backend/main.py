@@ -205,7 +205,10 @@ def gemini_verify_image(image_bytes: bytes) -> dict[str, Any] | None:
             ],
             config=types.GenerateContentConfig(response_mime_type="application/json"),
         )
-        return json.loads(resp.text)
+        data = json.loads(resp.text)
+        if isinstance(data, list) and data:
+            data = data[0]
+        return data if isinstance(data, dict) else None
     except Exception as exc:
         print(f"GEMINI_VISION_ERROR: {exc}", flush=True)
         return None

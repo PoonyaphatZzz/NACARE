@@ -1,7 +1,7 @@
 {
-  "name": "NACARE — ตรวจวินิจฉัยโรคน้อยหน่า",
+  "name": "NACARE — Custard Apple Disease Diagnosis",
   "short_name": "NACARE",
-  "description": "ผู้ช่วยตรวจวินิจฉัยโรคน้อยหน่า คำนวณผสมยา และคลังความรู้สำหรับเกษตรกร",
+  "description": "AI custard apple disease diagnosis, spray mixing calculator, and orchard care guide for farmers (TH/EN).",
   "start_url": "/web/",
   "scope": "/web/",
   "display": "standalone",

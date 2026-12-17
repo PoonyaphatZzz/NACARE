@@ -115,7 +115,7 @@ def build_guide_flex() -> dict[str, Any]:
 
 def build_diagnosis_flex(disease: dict[str, Any], confidence_pct: float, note: str | None = None) -> dict[str, Any]:
     """Elder-friendly diagnosis Flex card with risk sticker, Thai+English name, and spoon dosage."""
-    risk_sticker = RISK_BADGES.get(disease.get("risk", "med"), disease["risk_label"])
+    risk_sticker = RISK_BADGES.get(disease.get("risk", "med")) or disease.get("risk_label", "เฝ้าระวัง")
     part_sticker = PART_LABELS.get(disease.get("part", "fruit"), "")
 
     dose_text = "✅ ยังไม่จำเป็นต้องพ่นสารเคมี ดูแลตามปกติครับ"
@@ -125,8 +125,10 @@ def build_diagnosis_flex(disease: dict[str, Any], confidence_pct: float, note: s
             f"({disease.get('spoon_note', '')}) ต่อน้ำ 20 ลิตร"
         )
 
-    body_contents: list[dict[str, Any]] = [
-        {"type": "text", "text": part_sticker, "size": "sm", "color": "#2D6A4F", "weight": "bold"},
+    body_contents: list[dict[str, Any]] = []
+    if part_sticker:
+        body_contents.append({"type": "text", "text": part_sticker, "size": "sm", "color": "#2D6A4F", "weight": "bold"})
+    body_contents.extend([
         {"type": "text", "text": disease["th"], "weight": "bold", "size": "xl", "color": "#1B241E", "wrap": True},
         {"type": "text", "text": f"🔍 ความมั่นใจ {confidence_pct:.1f}%", "size": "sm", "color": "#5C665F"},
         {
@@ -156,7 +158,7 @@ def build_diagnosis_flex(disease: dict[str, Any], confidence_pct: float, note: s
                 {"type": "text", "text": disease["prevention"], "size": "sm", "color": "#333333", "wrap": True},
             ],
         },
-    ]
+    ])
 
     if disease.get("pre_harvest_days") and disease["pre_harvest_days"] != "-":
         body_contents.append(
@@ -203,13 +205,30 @@ def build_diseases_carousel(diseases: dict[str, dict[str, Any]], base_url: str =
     for key, d in diseases.items():
         if d.get("part") == "healthy":
             continue
-        risk_sticker = RISK_BADGES.get(d.get("risk", "med"), d["risk_label"])
+        risk_sticker = RISK_BADGES.get(d.get("risk", "med")) or d.get("risk_label", "เฝ้าระวัง")
         part_sticker = PART_LABELS.get(d.get("part", "fruit"), "")
         dose_line = (
             f"💊 {d['drug_name']} ({d['dose_per_20l']} {d['unit']}/20 ลิตร)"
             if d.get("dose_per_20l", 0) > 0
             else "✅ ไม่ต้องพ่นสารเคมี"
         )
+        card_body_contents: list[dict[str, Any]] = []
+        if part_sticker:
+            card_body_contents.append({"type": "text", "text": part_sticker, "size": "xs", "color": "#2D6A4F", "weight": "bold"})
+        card_body_contents.extend([
+            {"type": "text", "text": d["th"], "weight": "bold", "size": "md", "color": "#1B4332", "wrap": True},
+            {
+                "type": "box",
+                "layout": "vertical",
+                "backgroundColor": "#FAF7F2",
+                "cornerRadius": "8px",
+                "paddingAll": "9px",
+                "contents": [
+                    {"type": "text", "text": d["symptoms"], "size": "xs", "color": "#333333", "wrap": True, "maxLines": 4},
+                ],
+            },
+            {"type": "text", "text": dose_line, "size": "xs", "weight": "bold", "color": "#1B241E", "wrap": True},
+        ])
         bubble: dict[str, Any] = {
             "type": "bubble",
             "size": "kilo",
@@ -227,21 +246,7 @@ def build_diseases_carousel(diseases: dict[str, dict[str, Any]], base_url: str =
                 "layout": "vertical",
                 "spacing": "sm",
                 "paddingAll": "14px",
-                "contents": [
-                    {"type": "text", "text": part_sticker, "size": "xs", "color": "#2D6A4F", "weight": "bold"},
-                    {"type": "text", "text": d["th"], "weight": "bold", "size": "md", "color": "#1B4332", "wrap": True},
-                    {
-                        "type": "box",
-                        "layout": "vertical",
-                        "backgroundColor": "#FAF7F2",
-                        "cornerRadius": "8px",
-                        "paddingAll": "9px",
-                        "contents": [
-                            {"type": "text", "text": d["symptoms"], "size": "xs", "color": "#333333", "wrap": True, "maxLines": 4},
-                        ],
-                    },
-                    {"type": "text", "text": dose_line, "size": "xs", "weight": "bold", "color": "#1B241E", "wrap": True},
-                ],
+                "contents": card_body_contents,
             },
             "footer": {
                 "type": "box",
@@ -292,7 +297,7 @@ def build_seasons_carousel(seasons: list[dict[str, Any]], diseases: dict[str, di
                 "layout": "vertical",
                 "backgroundColor": colors.get(s["id"], "#1B4332"),
                 "paddingAll": "12px",
-                "contents": [{"type": "text", "text": f"{icons.get(s['id'], '')} {s['name']}", "color": "#FFFFFF", "weight": "bold", "size": "md"}],
+                "contents": [{"type": "text", "text": f"{icons.get(s['id'], '')} {s['name']}", "color": "#FFFFFF", "weight": "bold", "size": "md", "wrap": True}],
             },
             "body": {
                 "type": "box",

@@ -1,38 +1,62 @@
-const CACHE = "nacare-v1";
+const CACHE = "nacare-v2";
 const PRECACHE = [
   "/web/",
   "/web/index.html",
   "/web/logo.png",
   "/web/manifest.json"
 ];
+const FETCH_TIMEOUT_MS = 4500;
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(PRECACHE)));
-  self.skipWaiting();
+  e.waitUntil(
+    caches.open(CACHE)
+      .then((c) => c.addAll(PRECACHE))
+      .then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener("activate", (e) => {
   e.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))
-    )
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
 self.addEventListener("fetch", (e) => {
-  if (e.request.method !== "GET" || e.request.url.includes("/api/") || e.request.url.includes("/webhook/")) {
+  const url = new URL(e.request.url);
+  if (
+    e.request.method !== "GET" ||
+    url.origin !== self.location.origin ||
+    url.pathname.startsWith("/api/") ||
+    url.pathname.startsWith("/webhook/")
+  ) {
     return;
   }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+
   e.respondWith(
-    fetch(e.request)
+    fetch(e.request, { signal: controller.signal })
       .then((res) => {
-        if (res.ok) {
+        clearTimeout(timer);
+        if (res && res.ok) {
           const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put(e.request, copy));
+          e.waitUntil(caches.open(CACHE).then((c) => c.put(e.request, copy)));
+          return res;
         }
-        return res;
+        return caches.match(e.request).then((cached) => cached || res);
       })
-      .catch(() => caches.match(e.request))
+      .catch(() => {
+        clearTimeout(timer);
+        return caches.match(e.request).then((cached) => {
+          if (cached) return cached;
+          if (e.request.mode === "navigate") {
+            return caches.match("/web/index.html") || caches.match("/web/");
+          }
+          return Response.error();
+        });
+      })
   );
 });

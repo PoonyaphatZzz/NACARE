@@ -787,45 +787,7 @@
       .nav-inner {
         padding: 10px 14px;
       }
-      .nav-actions {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      flex-shrink: 0;
-    }
-
-    .lang-toggle {
-      display: inline-flex;
-      align-items: center;
-      gap: 2px;
-      background: var(--surface-muted);
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      padding: 3px;
-      flex-shrink: 0;
-    }
-    .lang-btn {
-      border: 0;
-      background: transparent;
-      color: var(--text-muted);
-      font: inherit;
-      font-size: 0.78rem;
-      font-weight: 700;
-      letter-spacing: 0.02em;
-      padding: 4px 10px;
-      min-height: 28px;
-      border-radius: 999px;
-      cursor: pointer;
-      transition: background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
-    }
-    .lang-btn:hover { color: var(--green); }
-    .lang-btn.active {
-      background: var(--green);
-      color: #fff;
-      box-shadow: 0 1px 3px rgba(27, 67, 50, 0.2);
-    }
-
-    .tabs {
+      .tabs {
         position: fixed;
         left: 0;
         right: 0;
@@ -869,7 +831,7 @@
       .upload-zone {
         padding: 22px 14px;
       }
-      .btn-primary {
+      .btn-primary:not(.chat-send-btn) {
         width: 100%;
       }
       .btn-outline {
@@ -950,7 +912,7 @@
 
       <div class="card">
         <div class="upload-zone" id="dropzone">
-          <input type="file" id="fileInput" accept="image/*" capture="environment" hidden />
+          <input type="file" id="fileInput" accept="image/*" hidden />
           <div class="upload-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
@@ -979,6 +941,7 @@
             <button type="button" class="btn-outline" data-sample="Healthy_Fruit">ผลปกติ</button>
           </div>
         </div>
+        <p id="scanError" role="alert" style="display:none; margin:12px 0 0; padding:10px 13px; border-radius:10px; background:var(--danger-soft); color:var(--danger); font-size:0.88rem; font-weight:600;"></p>
       </div>
 
       <div id="resultCard" class="card result-card" style="display:none;">
@@ -1159,13 +1122,14 @@
         histConf: "ความมั่นใจ",
         viewDetails: "ดูรายละเอียด",
         notCustardApple: "ภาพนี้ยังไม่ชัดเจนว่าเป็นใบหรือผลน้อยหน่า ลองถ่ายใหม่อีกครั้งนะครับ",
+        predictError: "ไม่สามารถเชื่อมต่อระบบวิเคราะห์ได้ในขณะนี้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่อีกครั้ง",
         chatFallback: (name, treatment) => `สำหรับ ${name}: ${treatment}`
       },
       en: {
         pageTitle: "NACARE — Custard Apple Disease Diagnosis",
-        statusReady: "AI Custard Apple Diagnosis Ready · 8-Class Model",
+        statusReady: "Custard Apple AI Diagnosis Ready · 8-Class Model",
         statusAnalyzing: "Analyzing image with AI model...",
-        statusOffline: "AI server unreachable — showing sample preview",
+        statusOffline: "Unable to reach AI server — please check your connection and try again.",
         brandSub: "Custard Apple Disease Assistant",
         tabScan: "Scan",
         tabDiseases: "Disease Guide",
@@ -1176,10 +1140,10 @@
         uploadTitle: "Choose a custard apple leaf or fruit photo",
         uploadSub: "Supports JPG, PNG or instant mobile camera capture",
         pickBtn: "Take Photo / Choose Image",
-        sampleLabel: "Try with real sample photos from Dataset_Clean:",
+        sampleLabel: "Try with real orchard sample photos:",
         samples: {
           "Anthracnose": "Anthracnose",
-          "Mealy Bug": "Mealy Bug",
+          "Mealy Bug": "Mealybug",
           "Diplodia Rot": "Diplodia Rot",
           "Leaf spot on Leaves": "Leaf Spot",
           "Healthy_Fruit": "Healthy Fruit"
@@ -1192,13 +1156,13 @@
         confLabel: "Model confidence:",
         lblSymptoms: "Symptoms",
         lblPrevention: "Cause & Prevention",
-        lblTreatment: "Treatment & Fungicide / Bio-control",
+        lblTreatment: "Treatment (Fungicide / Bio-control)",
         calcTitle: "Spray Tank Mixing Calculator",
         tank20: "20L Tank",
         tank200: "200L Tank",
         litersUnit: "L",
         calcOutput: (liters, drugName, amount, unit, spoonStr) =>
-          `Water ${liters} L → mix ${drugName} approx. ${amount} ${unit}${spoonStr}`,
+          `Water ${liters} L → mix approx. ${amount} ${unit}${spoonStr} of ${drugName}`,
         spoonApprox: (val, unit) => ` (~${val} ${unit})`,
         chatHeading: "Ask Follow-Up Care & Spraying Questions",
         quickQ1Text: "What if it rains?",
@@ -1209,7 +1173,7 @@
         chatSend: "Send",
         typingLabel: "Typing reply",
         linePrefix: "Or diagnose via LINE:",
-        lineLink: "Add LINE NaCare (@528anfcd)",
+        lineLink: "Add LINE NACARE (@528anfcd)",
         guideTag: "Orchard Reference Guide",
         guideTitle: "Custard Apple Disease Encyclopedia",
         guideDesc: "Compare real sample photos to spot issues early in your orchard.",
@@ -1217,7 +1181,7 @@
         filterFruit: "Fruit",
         filterLeaf: "Leaves",
         filterHealthy: "Healthy",
-        cardAction: "View care & spray calc →",
+        cardAction: "View care & mixing guide →",
         seasonTag: "Seasonal Watch",
         seasonTitle: "Seasonal Disease Risks",
         seasonDesc: "Stay ahead of common outbreaks each season with targeted prevention.",
@@ -1230,6 +1194,7 @@
         histConf: "Confidence",
         viewDetails: "View Details",
         notCustardApple: "This image is not clearly a custard apple leaf or fruit. Please try another photo.",
+        predictError: "Unable to analyze this image right now. Please check your connection and try again.",
         chatFallback: (name, treatment) => `For ${name}: ${treatment}`
       }
     };
@@ -1279,9 +1244,9 @@
           drugName: "คอปเปอร์ออกซีคลอไรด์"
         },
         en: {
-          name: "Blank Canker",
+          name: "Black Canker (Blank Canker)",
           riskLabel: "Monitor",
-          symptoms: "Hard raised dark-brown scabs or purplish-black patches along fruit eye crevices, making skin rough and expanding slowly.",
+          symptoms: "Hard raised dark-brown scabs or purplish-black patches along carpel crevices, making skin rough and expanding slowly.",
           prevention: "Prevent branch rubbing in strong winds, bag young fruit early, and prune infected twigs.",
           treatment: "Apply Copper oxychloride or Carbendazim during new leaf flush and early fruit set.",
           unit: "g",
@@ -1308,7 +1273,7 @@
         en: {
           name: "Diplodia Rot",
           riskLabel: "High Risk",
-          symptoms: "Fruit turns dark black starting from the stem end or wounds; inner flesh rots firm or soft and spreads rapidly post-harvest.",
+          symptoms: "Fruit turns dark black starting from the stem end or wounds; inner flesh develops firm or soft rot and spreads rapidly post-harvest.",
           prevention: "Harvest carefully to avoid bruising, trim stems cleanly, and keep fruit off bare soil.",
           treatment: "Spray preventively with Carbendazim or Prochloraz before harvest per label directions.",
           unit: "ml",
@@ -1336,7 +1301,7 @@
           name: "Leaf Spot on Leaves",
           riskLabel: "Monitor",
           symptoms: "Brown or black spots scattered across leaf blades with yellow halos; severe cases cause premature yellowing and leaf drop.",
-          prevention: "Clear fallen leaves under trees, fertilize for strong vigor, and avoid waterlogging.",
+          prevention: "Clear fallen leaves under trees, fertilize to maintain tree vigor, and avoid waterlogging.",
           treatment: "Spray Mancozeb or Copper hydroxide when spots first appear on new foliage.",
           unit: "g",
           spoonUnit: "tbsp",
@@ -1360,10 +1325,10 @@
           drugName: "อะซอกซีสโตรบิน"
         },
         en: {
-          name: "Leaf Spot on Fruit",
+          name: "Fruit Spot (Leaf Spot on Fruit)",
           riskLabel: "Monitor",
-          symptoms: "Small black or dark-brown spots scattered across the fruit peel, blemishing appearance and lowering market grade.",
-          prevention: "Bag fruit at egg size and prune shaded overlapping branches.",
+          symptoms: "Small black or dark-brown spots scattered across the fruit peel, blemishing the skin and lowering market grade.",
+          prevention: "Bag fruit at egg size and prune dense branches blocking sunlight.",
           treatment: "Apply Azoxystrobin or Mancozeb during early fruit development.",
           unit: "ml",
           spoonUnit: "tbsp",
@@ -1387,14 +1352,14 @@
           drugName: "ไวท์ออยล์ + สารกำจัดเพลี้ย"
         },
         en: {
-          name: "Mealy Bug",
+          name: "Mealybug",
           riskLabel: "Fast Spread",
-          symptoms: "Clusters of small white powdery insects in fruit crevices and twig junctions, often accompanied by ants and black sooty mold.",
+          symptoms: "Clusters of small white powdery insects in carpel crevices and twig junctions, often accompanied by ants and black sooty mold.",
           prevention: "Control ant colonies at the trunk base and prune heavily infested shoots.",
-          treatment: "Wash with high-pressure water and spray White Oil or Beauveria / Buprofezin in the evening.",
+          treatment: "Wash with high-pressure water and spray White Oil or Beauveria bassiana or Buprofezin in the evening.",
           unit: "ml",
           spoonUnit: "tbsp",
-          drugName: "White Oil + Insecticide"
+          drugName: "White Oil + Mealybug Insecticide"
         }
       },
       "Healthy_Fruit": {
@@ -1416,8 +1381,8 @@
         en: {
           name: "Healthy Fruit",
           riskLabel: "Healthy",
-          symptoms: "Even green peel with well-formed eye segments, free of dark lesions or white powdery mealybugs.",
-          prevention: "Inspect fruit crevices and leaf undersides 1–2 times weekly and bag fruit against fruit flies and mealybugs.",
+          symptoms: "Even green peel with well-formed carpel segments, free of dark lesions or white powdery mealybugs.",
+          prevention: "Inspect carpel crevices and leaf undersides 1–2 times weekly and bag fruit to protect against fruit flies and mealybugs.",
           treatment: "No chemical spray needed. Continue regular watering and balanced fertilization.",
           unit: "",
           spoonUnit: "",
@@ -1443,7 +1408,7 @@
         en: {
           name: "Healthy Leaves",
           riskLabel: "Healthy",
-          symptoms: "Vibrant green leaves with clear veins and no brown/black spots or fungal residue.",
+          symptoms: "Vibrant green leaves with clear veins and no brown/black spots or fungal coating or mold.",
           prevention: "Keep canopy open for airflow and clear weeds around the tree base regularly.",
           treatment: "No chemical spray needed.",
           unit: "",
@@ -1456,36 +1421,36 @@
     const SEASONS_FALLBACK = {
       th: [
         {
-          name: "ฤดูฝน (พ.ค.–ต.ค.)",
-          summary: "เฝ้าระวังแอนแทรคโนส ผลเน่าดิพโพลเดีย และใบจุด",
-          tip: "ความชื้นสูงทำให้เชื้อราลามไว ควรตัดแต่งกิ่งให้โปร่ง เก็บผลร่วงทิ้ง และพ่นป้องกันก่อนฝนชุก"
+          name: "ฤดูฝน (พ.ค. – ต.ค.)",
+          summary: "ความชื้นสูง เชื้อราระบาดง่ายที่สุด โดยเฉพาะแอนแทรคโนส ผลเน่าดิพโพลเดีย และใบจุด",
+          tip: "ตัดแต่งกิ่งให้ลมโกรก เก็บผลเน่าที่ร่วงทิ้งนอกสวน และพ่นสารป้องกันเชื้อราสลับกลุ่มช่วงหลังฝนหยุด"
         },
         {
-          name: "ฤดูหนาว (พ.ย.–ก.พ.)",
-          summary: "เฝ้าระวังเพลี้ยแป้ง และจุดดำแข็งช่วงอากาศแห้ง",
-          tip: "ลมหนาวและอากาศแห้งเหมาะกับเพลี้ยแป้ง หมั่นตรวจร่องตาผลและกำจัดมดพาหะใต้โคนต้น"
+          name: "ฤดูหนาว (พ.ย. – ก.พ.)",
+          summary: "น้ำค้างแรงตอนเช้า อากาศเปลี่ยน ควรระวังโรคแคงเคอร์ ใบจุด และเริ่มตรวจเพลี้ยแป้ง",
+          tip: "ห่อผลตั้งแต่ขนาดเท่าไข่ไก่ ป้องกันผิวผลเสียดสีกับกิ่งและลดจุดดำแข็ง"
         },
         {
-          name: "ฤดูร้อน (มี.ค.–เม.ย.)",
-          summary: "เฝ้าระวังเพลี้ยแป้งระบาดหนัก และแผลเสียดสีจากลมแรง",
-          tip: "ห่อผลตั้งแต่ขนาดเล็ก ให้น้ำสม่ำเสมอ และพ่นไวท์ออยล์ช่วงเย็นหากเริ่มพบเพลี้ยแป้ง"
+          name: "ฤดูร้อน (มี.ค. – เม.ย.)",
+          summary: "อากาศร้อนแล้ง เพลี้ยแป้งและมดดำระบาดเร็วมากตามร่องตาน้อยหน่าและยอดอ่อน",
+          tip: "คุมมดดำบริเวณโคนต้น ฉีดน้ำล้างร่องตา หรือพ่นไวท์ออยล์/บิวเวอเรียช่วงเย็นแดดอ่อน"
         }
       ],
       en: [
         {
-          name: "Rainy Season (May–Oct)",
-          summary: "High risk of Anthracnose, Diplodia Rot & Leaf Spot",
-          tip: "High humidity accelerates fungal spread. Prune for airflow, remove fallen fruit, and spray preventively."
+          name: "Rainy Season (May – Oct)",
+          summary: "High humidity accelerates fungal spread, especially Anthracnose, Diplodia Rot, and Leaf Spot",
+          tip: "Prune canopy for airflow, remove fallen infected fruit from the orchard, and rotate fungicides after rain stops."
         },
         {
-          name: "Cool / Dry Season (Nov–Feb)",
-          summary: "Watch for Mealy Bugs & Blank Canker",
-          tip: "Dry breezes favor mealybugs. Inspect fruit crevices regularly and control ant trails at the trunk."
+          name: "Cool / Dry Season (Nov – Feb)",
+          summary: "Heavy morning dew and shifting weather: watch for Black Canker, Leaf Spot, and early Mealybug",
+          tip: "Bag young fruit at egg size to prevent wind-rub blemishes and reduce hard black canker lesions."
         },
         {
-          name: "Hot Season (Mar–Apr)",
-          summary: "Peak Mealy Bug spread & wind-rub blemishes",
-          tip: "Bag young fruit early, maintain steady irrigation, and spray White Oil in the evening at first sign of pests."
+          name: "Hot Season (Mar – Apr)",
+          summary: "Hot, dry weather drives rapid Mealybug and ant spread in carpel crevices and young shoots",
+          tip: "Control ants at the trunk base, wash carpel crevices with water, or spray White Oil / Beauveria bassiana in the cool evening."
         }
       ]
     };
@@ -1497,7 +1462,11 @@
     let currentFeedback = null; // null | true | false
     let currentPartFilter = "all";
     let statusState = "ready"; // "ready" | "analyzing" | "offline"
-    let cachedThaiSeasons = null;
+    let cachedApiSeasons = null;
+    let predictReqId = 0;
+    let predictAbortController = null;
+    let seasonsReqId = 0;
+    let isChatBusy = false;
 
     function t() {
       return I18N[currentLang];
@@ -1549,6 +1518,18 @@
       const customLiters = document.getElementById("customLiters");
       if (customLiters) {
         customLiters.setAttribute("aria-label", currentLang === "en" ? "Water volume (L)" : "ปริมาตรน้ำ (ลิตร)");
+      }
+      const brandLogo = document.querySelector(".brand-logo");
+      if (brandLogo) {
+        brandLogo.alt = currentLang === "en" ? "NACARE logo" : "โลโก้ NACARE";
+      }
+      const navTabs = document.querySelector(".tabs");
+      if (navTabs) {
+        navTabs.setAttribute("aria-label", currentLang === "en" ? "Main navigation" : "เมนูหลัก");
+      }
+      const resImg = document.getElementById("resImg");
+      if (resImg) {
+        resImg.alt = currentLang === "en" ? "Scanned custard apple photo" : "ภาพน้อยหน่าที่ตรวจ";
       }
     }
 
@@ -1629,27 +1610,53 @@
       }
     });
 
+    function showScanError(msg) {
+      const el = document.getElementById("scanError");
+      if (!el) return;
+      if (!msg) {
+        el.style.display = "none";
+        el.textContent = "";
+      } else {
+        el.textContent = msg;
+        el.style.display = "block";
+      }
+    }
+
     async function predictWithBackend(blob, filename, previewUrl) {
+      const reqId = ++predictReqId;
+      if (predictAbortController) predictAbortController.abort();
+      predictAbortController = new AbortController();
+
+      showScanError("");
       const statusBanner = document.getElementById("statusBanner");
       statusState = "analyzing";
       statusBanner.textContent = t().statusAnalyzing;
       try {
         const fd = new FormData();
         fd.append("file", blob, filename || "image.jpg");
-        const res = await fetch("/api/predict", { method: "POST", body: fd });
+        fd.append("lang", currentLang);
+        const res = await fetch("/api/predict", {
+          method: "POST",
+          body: fd,
+          signal: predictAbortController.signal,
+        });
+        if (reqId !== predictReqId) return;
         if (!res.ok) throw new Error("predict_failed");
         const data = await res.json();
+        if (reqId !== predictReqId) return;
         statusState = "ready";
         statusBanner.textContent = t().statusReady;
         if (!data.is_custard_apple || !data.disease_id || !DISEASES[data.disease_id]) {
-          alert(data.note || t().notCustardApple);
+          showScanError(data.note || t().notCustardApple);
           return;
         }
         showResult(data.disease_id, previewUrl, data.confidence_pct, data.note);
       } catch (err) {
+        if (err && err.name === "AbortError") return;
+        if (reqId !== predictReqId) return;
         statusState = "offline";
         statusBanner.textContent = t().statusOffline;
-        showResult("Anthracnose", previewUrl);
+        showScanError(t().predictError);
       }
     }
 
@@ -1665,6 +1672,7 @@
     fileInput.addEventListener("change", (e) => {
       const file = e.target.files[0];
       if (file) handleImageFile(file);
+      fileInput.value = "";
     });
 
     document.querySelectorAll("[data-sample]").forEach(btn => {
@@ -1676,10 +1684,11 @@
         const imgUrl = DISEASES[key].img;
         try {
           const resp = await fetch(imgUrl);
+          if (!resp.ok) throw new Error("sample_fetch_failed");
           const blob = await resp.blob();
           await predictWithBackend(blob, `${key}.jpg`, imgUrl);
         } catch {
-          showResult(key, imgUrl);
+          showScanError(t().predictError);
         }
       });
     });
@@ -1717,7 +1726,8 @@
       }
     }
 
-    function showResult(key, imgSrc, customConf, extraNote) {
+    function showResult(key, imgSrc, customConf, extraNote, opts = {}) {
+      const shouldSave = opts.saveToHistory !== false;
       currentKey = key;
       currentConf = customConf;
       currentExtraNote = extraNote;
@@ -1733,9 +1743,12 @@
       document.getElementById("fbNo").classList.remove("picked");
       document.getElementById("fbMsg").textContent = "";
       document.getElementById("chatLog").innerHTML = "";
+      isChatBusy = false;
 
       refreshActiveResult();
-      saveHistory(key, dt.name, conf, imgSrc);
+      if (shouldSave) {
+        saveHistory(key, dt.name, conf, imgSrc);
+      }
       resultCard.scrollIntoView({ behavior: "smooth", block: "start" });
     }
 
@@ -1795,23 +1808,32 @@
       return div;
     }
     async function replyChat(q) {
-      if (!currentKey) return;
+      if (!currentKey || isChatBusy) return;
+      const targetKey = currentKey;
+      const targetLang = currentLang;
+      isChatBusy = true;
       addChatMsg(q, "user");
       const typingEl = addTypingIndicator();
       try {
         const res = await fetch("/api/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ question: q, disease_id: currentKey, lang: currentLang }),
+          body: JSON.stringify({ question: q, disease_id: targetKey, lang: targetLang }),
         });
         if (!res.ok) throw new Error("chat_failed");
         const data = await res.json();
         typingEl.remove();
-        addChatMsg(data.answer, "bot");
+        if (currentKey === targetKey) {
+          addChatMsg(data.answer, "bot");
+        }
       } catch {
         typingEl.remove();
-        const dt = getDiseaseText(currentKey);
-        addChatMsg(t().chatFallback(dt.name, dt.treatment), "bot");
+        if (currentKey === targetKey) {
+          const dt = DISEASES[targetKey] && DISEASES[targetKey][targetLang];
+          if (dt) addChatMsg(I18N[targetLang].chatFallback(dt.name, dt.treatment), "bot");
+        }
+      } finally {
+        isChatBusy = false;
       }
     }
     document.querySelectorAll(".quick-q").forEach(btn => {
@@ -1860,13 +1882,31 @@
         const dt = d[currentLang];
         const card = document.createElement("div");
         card.className = "card disease-card";
-        card.innerHTML = `
-          <img src="${d.img}" alt="${dt.name}" loading="lazy" />
-          <div><span class="badge ${d.risk === "high" ? "badge-high" : d.risk === "med" ? "badge-med" : "badge-ok"}">${dt.riskLabel}</span></div>
-          <h3>${dt.name}</h3>
-          <p>${dt.symptoms}</p>
-          <button type="button" class="card-action-link" onclick="openFromHistory('${key}')">${t().cardAction}</button>
-        `;
+
+        const img = document.createElement("img");
+        img.src = d.img;
+        img.alt = dt.name;
+        img.loading = "lazy";
+
+        const badgeWrap = document.createElement("div");
+        const badge = document.createElement("span");
+        badge.className = "badge " + (d.risk === "high" ? "badge-high" : d.risk === "med" ? "badge-med" : "badge-ok");
+        badge.textContent = dt.riskLabel;
+        badgeWrap.appendChild(badge);
+
+        const h3 = document.createElement("h3");
+        h3.textContent = dt.name;
+
+        const p = document.createElement("p");
+        p.textContent = dt.symptoms;
+
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "card-action-link";
+        btn.textContent = t().cardAction;
+        btn.addEventListener("click", () => openDiseaseGuide(key));
+
+        card.append(img, badgeWrap, h3, p, btn);
         grid.appendChild(card);
       });
     }
@@ -1881,75 +1921,215 @@
     async function renderSeasons() {
       const wrap = document.getElementById("seasonGrid");
       if (!wrap) return;
-      let seasons = SEASONS_FALLBACK[currentLang];
-      if (currentLang === "th") {
-        if (cachedThaiSeasons) {
-          seasons = cachedThaiSeasons;
-        } else {
-          try {
-            const res = await fetch("/api/diseases");
-            const data = await res.json();
-            if (Array.isArray(data.seasons) && data.seasons.length) {
-              cachedThaiSeasons = data.seasons;
-              seasons = cachedThaiSeasons;
-            }
-          } catch {}
-        }
+      const reqId = ++seasonsReqId;
+      const langSnapshot = currentLang;
+
+      let apiSeasons = cachedApiSeasons;
+      if (!apiSeasons) {
+        try {
+          const res = await fetch("/api/diseases");
+          const data = await res.json();
+          if (Array.isArray(data.seasons) && data.seasons.length) {
+            cachedApiSeasons = data.seasons;
+            apiSeasons = cachedApiSeasons;
+          }
+        } catch {}
       }
-      wrap.innerHTML = seasons.map(s => `
-        <div class="card disease-card">
-          <div><span class="badge badge-med">${s.name}</span></div>
-          <h3>${s.summary}</h3>
-          <p>${s.tip}</p>
-        </div>
-      `).join("");
+      if (reqId !== seasonsReqId || currentLang !== langSnapshot) return;
+
+      const seasons = apiSeasons
+        ? apiSeasons.map((s, idx) => {
+            const fb = SEASONS_FALLBACK[langSnapshot][idx] || {};
+            if (langSnapshot === "en") {
+              return {
+                name: s.name_en || fb.name || s.name || "",
+                summary: s.summary_en || fb.summary || s.summary || "",
+                tip: s.tip_en || fb.tip || s.tip || "",
+              };
+            }
+            return {
+              name: s.name || fb.name || "",
+              summary: s.summary || fb.summary || "",
+              tip: s.tip || fb.tip || "",
+            };
+          })
+        : SEASONS_FALLBACK[langSnapshot];
+
+      wrap.innerHTML = "";
+      seasons.forEach(s => {
+        const card = document.createElement("div");
+        card.className = "card disease-card";
+
+        const badgeWrap = document.createElement("div");
+        const badge = document.createElement("span");
+        badge.className = "badge badge-med";
+        badge.textContent = s.name;
+        badgeWrap.appendChild(badge);
+
+        const h3 = document.createElement("h3");
+        h3.textContent = s.summary;
+
+        const p = document.createElement("p");
+        p.textContent = s.tip;
+
+        card.append(badgeWrap, h3, p);
+        wrap.appendChild(card);
+      });
     }
 
     // LocalStorage History
     const HIST_KEY = "nacare_preview_history_v1";
-    function saveHistory(key, title, conf, img) {
-      const list = JSON.parse(localStorage.getItem(HIST_KEY) || "[]");
-      list.unshift({ key, title, conf, img, time: new Date().toLocaleString(currentLang === "en" ? "en-US" : "th-TH") });
-      localStorage.setItem(HIST_KEY, JSON.stringify(list.slice(0, 15)));
+    function loadHistory() {
+      try {
+        const raw = localStorage.getItem(HIST_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    }
+    function writeHistory(list) {
+      let trimmed = list.slice(0, 15);
+      while (trimmed.length >= 0) {
+        try {
+          localStorage.setItem(HIST_KEY, JSON.stringify(trimmed));
+          return;
+        } catch {
+          if (trimmed.length === 0) return;
+          trimmed = trimmed.slice(0, -1);
+        }
+      }
+    }
+    function makeThumbnailDataUrl(src, maxSize = 160) {
+      if (!src || !src.startsWith("data:")) return Promise.resolve(src);
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          const scale = Math.min(1, maxSize / Math.max(img.width || 1, img.height || 1));
+          const w = Math.max(1, Math.round(img.width * scale));
+          const h = Math.max(1, Math.round(img.height * scale));
+          const canvas = document.createElement("canvas");
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext("2d");
+          if (!ctx) return resolve(src);
+          ctx.drawImage(img, 0, 0, w, h);
+          try {
+            resolve(canvas.toDataURL("image/jpeg", 0.72));
+          } catch {
+            resolve(src);
+          }
+        };
+        img.onerror = () => resolve(src);
+        img.src = src;
+      });
+    }
+    async function saveHistory(key, title, conf, img) {
+      const thumb = await makeThumbnailDataUrl(img, 160);
+      const list = loadHistory();
+      list.unshift({ key, title, conf, img: thumb, timestamp: Date.now() });
+      writeHistory(list);
+    }
+    function formatHistoryTime(item) {
+      const locale = currentLang === "en" ? "en-US" : "th-TH";
+      if (typeof item.timestamp === "number" && Number.isFinite(item.timestamp)) {
+        return new Date(item.timestamp).toLocaleString(locale);
+      }
+      return item.time || "";
     }
     function renderHistory() {
       const wrap = document.getElementById("historyList");
-      const list = JSON.parse(localStorage.getItem(HIST_KEY) || "[]");
+      const list = loadHistory();
+      wrap.innerHTML = "";
       if (!list.length) {
-        wrap.innerHTML = `
-          <div class="card" style="text-align:center; padding:28px 16px;">
-            <p class="muted" style="margin:0 0 12px;">${t().histEmpty}</p>
-            <button type="button" class="btn-outline" onclick="switchTab('scan')">${t().goScan}</button>
-          </div>
-        `;
+        const emptyCard = document.createElement("div");
+        emptyCard.className = "card";
+        emptyCard.style.textAlign = "center";
+        emptyCard.style.padding = "28px 16px";
+
+        const p = document.createElement("p");
+        p.className = "muted";
+        p.style.margin = "0 0 12px";
+        p.textContent = t().histEmpty;
+
+        const goBtn = document.createElement("button");
+        goBtn.type = "button";
+        goBtn.className = "btn-outline";
+        goBtn.textContent = t().goScan;
+        goBtn.addEventListener("click", () => switchTab("scan"));
+
+        emptyCard.append(p, goBtn);
+        wrap.appendChild(emptyCard);
         return;
       }
-      wrap.innerHTML = list.map(item => {
-        const displayTitle = (DISEASES[item.key] && DISEASES[item.key][currentLang].name) || item.title;
-        return `
-          <div class="card history-item">
-            <div class="history-left">
-              <img class="history-thumb" src="${item.img}" alt="" />
-              <div class="history-meta">
-                <strong>${displayTitle}</strong>
-                <div class="muted">${t().histConf} ${item.conf}% · ${item.time}</div>
-              </div>
-            </div>
-            <button type="button" class="btn-outline" onclick="openFromHistory('${item.key}')">${t().viewDetails}</button>
-          </div>
-        `;
-      }).join("");
+
+      list.forEach(item => {
+        if (!item || !DISEASES[item.key]) return;
+        const displayTitle = DISEASES[item.key][currentLang].name || item.title || item.key;
+
+        const card = document.createElement("div");
+        card.className = "card history-item";
+
+        const left = document.createElement("div");
+        left.className = "history-left";
+
+        const thumb = document.createElement("img");
+        thumb.className = "history-thumb";
+        thumb.alt = "";
+        thumb.src = (typeof item.img === "string" && (item.img.startsWith("data:image/") || item.img.startsWith("../Dataset_Clean/")))
+          ? item.img
+          : DISEASES[item.key].img;
+
+        const meta = document.createElement("div");
+        meta.className = "history-meta";
+
+        const strong = document.createElement("strong");
+        strong.textContent = displayTitle;
+
+        const sub = document.createElement("div");
+        sub.className = "muted";
+        const timeStr = formatHistoryTime(item);
+        sub.textContent = `${t().histConf} ${item.conf}%${timeStr ? ` · ${timeStr}` : ""}`;
+
+        meta.append(strong, sub);
+        left.append(thumb, meta);
+
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "btn-outline";
+        btn.textContent = t().viewDetails;
+        btn.addEventListener("click", () => openFromHistory(item));
+
+        card.append(left, btn);
+        wrap.appendChild(card);
+      });
     }
     window.switchTab = switchTab;
-    window.openFromHistory = (key) => {
+    function openDiseaseGuide(key) {
+      if (!DISEASES[key]) return;
       switchTab("scan");
       document.querySelectorAll("[data-sample]").forEach(b => {
         b.classList.toggle("selected", b.dataset.sample === key);
       });
-      showResult(key, DISEASES[key].img);
-    };
+      showResult(key, DISEASES[key].img, undefined, undefined, { saveToHistory: false });
+    }
+    function openFromHistory(entry) {
+      const isObj = entry && typeof entry === "object";
+      const key = isObj ? entry.key : entry;
+      if (!DISEASES[key]) return;
+      switchTab("scan");
+      document.querySelectorAll("[data-sample]").forEach(b => b.classList.remove("selected"));
+      const imgSrc = (isObj && typeof entry.img === "string" && (entry.img.startsWith("data:image/") || entry.img.startsWith("../Dataset_Clean/")))
+        ? entry.img
+        : DISEASES[key].img;
+      const conf = isObj && typeof entry.conf === "number" ? entry.conf : undefined;
+      showResult(key, imgSrc, conf, undefined, { saveToHistory: false });
+    }
+    window.openFromHistory = openFromHistory;
     document.getElementById("clearHistoryBtn").addEventListener("click", () => {
-      localStorage.removeItem(HIST_KEY);
+      try {
+        localStorage.removeItem(HIST_KEY);
+      } catch {}
       renderHistory();
     });
 

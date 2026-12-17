@@ -1,5 +1,6 @@
 """NACARE Shared Backend API for Website, LINE Chatbot, and future Mobile App."""
 
+import contextlib
 import io
 import json
 import os
@@ -11,10 +12,11 @@ from typing import Any
 import numpy as np
 from dotenv import load_dotenv
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
-from PIL import Image, UnidentifiedImageError
+from PIL import Image, ImageOps, UnidentifiedImageError
 from pydantic import BaseModel
 
 from line_bot import (
@@ -66,7 +68,7 @@ def softmax_np(logits: np.ndarray) -> np.ndarray:
 
 def init_db() -> None:
     FEEDBACK_IMG_DIR.mkdir(parents=True, exist_ok=True)
-    with sqlite3.connect(DB_PATH) as conn:
+    with contextlib.closing(sqlite3.connect(DB_PATH)) as conn, conn:
         conn.execute(
             """
             CREATE TABLE IF NOT EXISTS feedback (
@@ -125,6 +127,8 @@ def load_classifier():
     if PROTO_PATH.exists():
         p_ckpt = torch.load(PROTO_PATH, map_location="cpu", weights_only=True)
         protos = p_ckpt["prototypes"].numpy()
+        if isinstance(p_ckpt, dict) and "threshold" in p_ckpt:
+            thresh = float(p_ckpt["threshold"])
     return ("torch", model), classes, protos, thresh
 
 
@@ -140,14 +144,29 @@ def get_gemini_client():
     return genai.Client(api_key=api_key)
 
 
-def predict_local(image_bytes: bytes) -> dict[str, Any]:
+def _detect_image_mime(image_bytes: bytes) -> str:
+    try:
+        with Image.open(io.BytesIO(image_bytes)) as img:
+            if img.format and img.format in Image.MIME:
+                return Image.MIME[img.format]
+    except Exception:
+        pass
+    return "image/jpeg"
+
+
+def predict_local(image_bytes: bytes, lang: str = "th") -> dict[str, Any]:
     if MODEL is None:
         raise HTTPException(status_code=503, detail="Model weights not found")
     try:
         with Image.open(io.BytesIO(image_bytes)) as img:
-            rgb = img.convert("RGB")
+            rgb = ImageOps.exif_transpose(img).convert("RGB")
     except (UnidentifiedImageError, OSError) as exc:
-        raise HTTPException(status_code=400, detail="ไฟล์ที่อัปโหลดไม่ใช่รูปภาพที่รองรับ") from exc
+        msg = (
+            "Uploaded file is not a supported image"
+            if (lang or "").strip().lower() == "en"
+            else "ไฟล์ที่อัปโหลดไม่ใช่รูปภาพที่รองรับ"
+        )
+        raise HTTPException(status_code=400, detail=msg) from exc
 
     inp = preprocess_rgb(rgb)
     backend_kind, engine = MODEL
@@ -186,21 +205,29 @@ def predict_local(image_bytes: bytes) -> dict[str, Any]:
     }
 
 
-def gemini_verify_image(image_bytes: bytes) -> dict[str, Any] | None:
+def gemini_verify_image(image_bytes: bytes, lang: str = "th") -> dict[str, Any] | None:
     client = get_gemini_client()
     if client is None:
         return None
+    is_en = (lang or "").strip().lower() == "en"
     try:
         from google.genai import types
         valid_keys = list(DISEASES.keys())
-        prompt = (
-            "คุณคือผู้เชี่ยวชาญโรคน้อยหน่า (Custard Apple / Sugar Apple)\n"
-            f"ดูภาพนี้แล้วตอบเป็น JSON เท่านั้น: {{\"is_custard_apple\": true/false, \"disease_id\": หนึ่งใน {valid_keys} หรือ \"Unknown\", \"note_th\": \"คำอธิบายสั้นๆ 1 ประโยคสำหรับเกษตรกร\"}}"
-        )
+        mime_type = _detect_image_mime(image_bytes)
+        if is_en:
+            prompt = (
+                "You are a custard apple (sugar apple) plant pathology expert.\n"
+                f'Inspect this image and reply with JSON only: {{"is_custard_apple": true/false, "disease_id": one of {valid_keys} or "Unknown", "note_en": "Short 1-sentence explanation in simple English for the farmer"}}'
+            )
+        else:
+            prompt = (
+                "คุณคือผู้เชี่ยวชาญโรคน้อยหน่า (Custard Apple / Sugar Apple)\n"
+                f"ดูภาพนี้แล้วตอบเป็น JSON เท่านั้น: {{\"is_custard_apple\": true/false, \"disease_id\": หนึ่งใน {valid_keys} หรือ \"Unknown\", \"note_th\": \"คำอธิบายสั้นๆ 1 ประโยคสำหรับเกษตรกร\"}}"
+            )
         resp = client.models.generate_content(
             model="gemini-3.5-flash-lite",
             contents=[
-                types.Part.from_bytes(data=image_bytes, mime_type="image/jpeg"),
+                types.Part.from_bytes(data=image_bytes, mime_type=mime_type),
                 prompt,
             ],
             config=types.GenerateContentConfig(response_mime_type="application/json"),
@@ -221,17 +248,23 @@ def answer_farmer_question(question: str, disease_id: str | None = None, lang: s
     if client is not None:
         try:
             if is_en:
+                name_en = d.get("name_en") or d["id"] if d else ""
+                drug_en = (d.get("drug_name_en") or d.get("drug_name", "")) if d else ""
+                symptoms_en = (d.get("symptoms_en") or d.get("symptoms", "")) if d else ""
                 unit_en = (
                     "g" if d and d.get("unit") == "กรัม"
                     else ("ml" if d and d.get("unit") == "มล." else (d.get("unit", "") if d else ""))
                 )
-                pre_harvest_en = str(d.get("pre_harvest_days", "")).replace("วัน", "days").strip() if d else ""
+                pre_harvest_en = (
+                    d.get("pre_harvest_days_en")
+                    or str(d.get("pre_harvest_days", "")).replace("วัน", "days")
+                ).strip() if d else ""
                 dose_ctx = (
                     f", standard mix rate: {d['dose_per_20l']} {unit_en} per 20L water (or {d['dose_per_20l'] * 10} {unit_en} per 200L water), pre-harvest interval: {pre_harvest_en}"
                     if d and d.get("dose_per_20l", 0) > 0
                     else ""
                 )
-                ctx = f"Context: The farmer recently detected '{d['id']}' (recommended product: {d['drug_name']}, symptoms: {d['symptoms']}{dose_ctx})\n" if d else ""
+                ctx = f"Context: The farmer recently detected '{name_en}' (recommended product: {drug_en}, symptoms: {symptoms_en}{dose_ctx})\n" if d else ""
                 prompt = (
                     "You are 'Nong Na', NACARE's custard apple orchard care assistant. "
                     "Reply warmly, politely, and concisely (2-5 lines) in simple, easy-to-read English. "
@@ -259,33 +292,46 @@ def answer_farmer_question(question: str, disease_id: str | None = None, lang: s
     if is_en:
         q_lower = question.lower()
         if d:
+            name_en = d.get("name_en") or d["id"]
+            drug_en = d.get("drug_name_en") or d.get("drug_name", "")
+            prevention_en = d.get("prevention_en") or d.get("prevention", "")
+            treatment_en = d.get("treatment_en") or d.get("treatment", "")
             unit_en = (
                 "g" if d.get("unit") == "กรัม"
                 else ("ml" if d.get("unit") == "มล." else d.get("unit", ""))
             )
-            pre_harvest_en = str(d.get("pre_harvest_days", "")).replace("วัน", "days").strip()
-            if "200" in question and d.get("dose_per_20l", 0) > 0:
+            pre_harvest_en = (
+                d.get("pre_harvest_days_en")
+                or str(d.get("pre_harvest_days", "")).replace("วัน", "days")
+            ).strip()
+            has_dose = d.get("dose_per_20l", 0) > 0
+            if "200" in question and has_dose:
                 dose_200 = d["dose_per_20l"] * 10
-                return f"For a 200L tank ({d['id']}): mix about {dose_200} {unit_en} of {d['drug_name']} in 200L of water."
+                return f"For a 200L tank ({name_en}): mix about {dose_200} {unit_en} of {drug_en} in 200L of water."
             if "rain" in q_lower or "wet" in q_lower or "ฝน" in question:
-                return f"For {d['id']}: during frequent rain, add a spreader-sticker so the spray adheres well, and spray in the morning when there are at least 3-4 sunny hours before rain."
+                return f"For {name_en}: during frequent rain, add a spreader-sticker so the spray adheres well, and spray in the morning when there are at least 3-4 sunny hours before rain."
             if "harvest" in q_lower or "pick" in q_lower or "เก็บ" in question:
-                return f"For {d['id']}: stop spraying chemical treatments at least {pre_harvest_en} before harvest. If harvest is near, prune/wipe affected parts or use biological controls instead."
+                if has_dose:
+                    return f"For {name_en}: stop spraying chemical treatments at least {pre_harvest_en} before harvest. If harvest is near, prune/wipe affected parts or use biological controls instead."
+                return f"For {name_en}: no chemical spray is needed, so you can harvest normally."
             if "prevent" in q_lower or "ป้องกัน" in question:
-                return f"To help prevent {d['id']}: keep the canopy pruned for good airflow, remove infected fruit or branches, and reduce excess moisture."
-            if d.get("dose_per_20l", 0) > 0:
-                return f"For {d['id']}: apply {d['drug_name']} at {d['dose_per_20l']} {unit_en} per 20L of water, and stop spraying {pre_harvest_en} before harvest."
-            return f"For {d['id']}: keep the orchard clean and well-ventilated, and monitor leaves and fruit regularly."
+                return f"To help prevent {name_en}: {prevention_en}"
+            if has_dose:
+                return f"For {name_en}: apply {drug_en} at {d['dose_per_20l']} {unit_en} per 20L of water, and stop spraying {pre_harvest_en} before harvest."
+            return f"For {name_en}: {treatment_en}"
         return "You can upload a photo of your custard apple leaf or fruit for diagnosis, or ask me about any disease and orchard care."
 
     if d:
-        if "200" in question and d.get("dose_per_20l", 0) > 0:
+        has_dose = d.get("dose_per_20l", 0) > 0
+        if "200" in question and has_dose:
             dose_200 = d["dose_per_20l"] * 10
             return f"สำหรับถัง 200 ลิตร ({d['short_th']}): ใช้ {d['drug_name']} ประมาณ {dose_200} {d['unit']} ต่อน้ำ 200 ลิตรครับ"
         if "ฝน" in question:
             return f"สำหรับ {d['short_th']}: หากฝนตกบ่อยควรผสมสารจับใบช่วยให้ยาเกาะผิว และเลือกพ่นช่วงเช้าที่แดดออกอย่างน้อย 3-4 ชั่วโมงก่อนฝนตกครับ"
         if "เก็บ" in question or "ใกล้เก็บ" in question:
-            return f"สำหรับ {d['short_th']}: ควรหยุดพ่นสารเคมีก่อนเก็บเกี่ยวอย่างน้อย {d['pre_harvest_days']} ครับ หากใกล้เก็บแล้วแนะนำใช้การตัดแต่ง/เช็ดล้างหรือสารชีวภัณฑ์แทนครับ"
+            if has_dose:
+                return f"สำหรับ {d['short_th']}: ควรหยุดพ่นสารเคมีก่อนเก็บเกี่ยวอย่างน้อย {d['pre_harvest_days']} ครับ หากใกล้เก็บแล้วแนะนำใช้การตัดแต่ง/เช็ดล้างหรือสารชีวภัณฑ์แทนครับ"
+            return f"สำหรับ {d['short_th']}: ไม่จำเป็นต้องพ่นสารเคมี สามารถเก็บเกี่ยวได้ตามปกติครับ"
         if "ป้องกัน" in question:
             return f"วิธีป้องกัน {d['short_th']}: {d['prevention']}"
         return f"สำหรับ {d['short_th']}: {d['treatment']}"
@@ -323,40 +369,52 @@ def get_diseases():
 
 
 @app.post("/api/predict")
-async def predict_endpoint(file: UploadFile = File(...)):
+async def predict_endpoint(file: UploadFile = File(...), lang: str = Form("th")):
+    lang_norm = "en" if (lang or "").strip().lower() == "en" else "th"
     image_bytes = await file.read()
-    local_res = predict_local(image_bytes)
+    local_res = await run_in_threadpool(predict_local, image_bytes, lang_norm)
     disease_id = local_res["disease_id"]
     source = "local_model"
     note = None
 
     if not local_res["is_custard_apple"] or local_res["low_confidence"]:
-        g_res = gemini_verify_image(image_bytes)
-        if g_res:
-            if not g_res.get("is_custard_apple", True):
-                return {
-                    "is_custard_apple": False,
-                    "disease_id": None,
-                    "confidence_pct": local_res["confidence_pct"],
-                    "low_confidence": True,
-                    "source": "gemini_fallback",
-                    "note": g_res.get("note_th") or "ภาพนี้ดูเหมือนจะไม่ใช่ใบหรือผลน้อยหน่าครับ รบกวนถ่ายภาพใบหรือผลน้อยหน่าส่งมาใหม่อีกครั้งนะครับ",
-                    "disease": None,
-                    "top_predictions": local_res["top_predictions"],
-                }
-            g_id = g_res.get("disease_id")
-            if g_id in DISEASES:
-                disease_id = g_id
-                source = "gemini_fallback"
-                note = g_res.get("note_th")
+        g_res = await run_in_threadpool(gemini_verify_image, image_bytes, lang_norm)
+        if g_res and not g_res.get("is_custard_apple", True):
+            fallback_note = (
+                "This photo does not appear to be a custard apple leaf or fruit. Please take a clearer photo and try again."
+                if lang_norm == "en"
+                else "ภาพนี้ดูเหมือนจะไม่ใช่ใบหรือผลน้อยหน่าครับ รบกวนถ่ายภาพใบหรือผลน้อยหน่าส่งมาใหม่อีกครั้งนะครับ"
+            )
+            g_note = (g_res.get("note_en") or g_res.get("note_th")) if lang_norm == "en" else (g_res.get("note_th") or g_res.get("note_en"))
+            return {
+                "is_custard_apple": False,
+                "disease_id": None,
+                "confidence_pct": local_res["confidence_pct"],
+                "low_confidence": True,
+                "source": "gemini_fallback",
+                "note": g_note or fallback_note,
+                "disease": None,
+                "top_predictions": local_res["top_predictions"],
+            }
+
+        g_id = g_res.get("disease_id") if g_res else None
+        if g_res and g_id in DISEASES:
+            disease_id = g_id
+            source = "gemini_fallback"
+            note = (g_res.get("note_en") or g_res.get("note_th")) if lang_norm == "en" else (g_res.get("note_th") or g_res.get("note_en"))
         elif not local_res["is_custard_apple"]:
+            ood_note = (
+                "This photo does not appear to be a custard apple leaf or fruit. Please take a clearer photo and try again."
+                if lang_norm == "en"
+                else "ภาพนี้ดูเหมือนจะไม่ใช่ใบหรือผลน้อยหน่าครับ รบกวนถ่ายภาพใบหรือผลน้อยหน่าให้เห็นชัดๆ แล้วส่งมาใหม่อีกครั้งนะครับ"
+            )
             return {
                 "is_custard_apple": False,
                 "disease_id": None,
                 "confidence_pct": local_res["confidence_pct"],
                 "low_confidence": True,
                 "source": "ood_gate",
-                "note": "ภาพนี้ดูเหมือนจะไม่ใช่ใบหรือผลน้อยหน่าครับ รบกวนถ่ายภาพใบหรือผลน้อยหน่าให้เห็นชัดๆ แล้วส่งมาใหม่อีกครั้งนะครับ",
+                "note": ood_note,
                 "disease": None,
                 "top_predictions": local_res["top_predictions"],
             }
@@ -401,12 +459,18 @@ async def feedback_endpoint(
     if file is not None:
         raw = await file.read()
         if raw:
+            try:
+                with Image.open(io.BytesIO(raw)) as img:
+                    img.verify()
+            except (UnidentifiedImageError, OSError) as exc:
+                raise HTTPException(status_code=400, detail="ไฟล์ที่อัปโหลดไม่ใช่รูปภาพที่รองรับ") from exc
+            FEEDBACK_IMG_DIR.mkdir(parents=True, exist_ok=True)
             fname = f"{uuid.uuid4().hex}.jpg"
             dest = FEEDBACK_IMG_DIR / fname
             dest.write_bytes(raw)
             saved_path = str(dest.relative_to(BACKEND_DIR))
 
-    with sqlite3.connect(DB_PATH) as conn:
+    with contextlib.closing(sqlite3.connect(DB_PATH)) as conn, conn:
         conn.execute(
             "INSERT INTO feedback (predicted_id, is_correct, suggested_id, image_path) VALUES (?, ?, ?, ?)",
             (predicted_id, int(is_correct), suggested_id, saved_path),
@@ -415,7 +479,7 @@ async def feedback_endpoint(
 
 
 def _set_line_session(user_id: str, disease_id: str) -> None:
-    with sqlite3.connect(DB_PATH) as conn:
+    with contextlib.closing(sqlite3.connect(DB_PATH)) as conn, conn:
         conn.execute(
             """
             INSERT INTO line_sessions (user_id, last_disease_id, updated_at)
@@ -427,7 +491,7 @@ def _set_line_session(user_id: str, disease_id: str) -> None:
 
 
 def _get_line_session(user_id: str) -> str | None:
-    with sqlite3.connect(DB_PATH) as conn:
+    with contextlib.closing(sqlite3.connect(DB_PATH)) as conn:
         row = conn.execute("SELECT last_disease_id FROM line_sessions WHERE user_id = ?", (user_id,)).fetchone()
         return row[0] if row else None
 
@@ -439,77 +503,101 @@ async def line_webhook(request: Request):
     token = os.getenv("LINE_CHANNEL_ACCESS_TOKEN", "").strip()
     signature = request.headers.get("x-line-signature", "")
 
-    if secret and not verify_line_signature(body, signature, secret):
+    if not secret:
+        raise HTTPException(status_code=503, detail="LINE webhook is not configured")
+    if not verify_line_signature(body, signature, secret):
         raise HTTPException(status_code=400, detail="Invalid LINE signature")
 
-    payload = json.loads(body.decode("utf-8"))
+    try:
+        payload = json.loads(body.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise HTTPException(status_code=400, detail="Invalid JSON payload") from exc
+
+    proto = request.headers.get("x-forwarded-proto", "").split(",")[0].strip().lower()
     base_url = str(request.base_url).rstrip("/")
+    if proto == "https" and base_url.startswith("http://"):
+        base_url = "https://" + base_url[len("http://"):]
 
     for event in payload.get("events", []):
-        reply_token = event.get("replyToken")
-        user_id = event.get("source", {}).get("userId", "anonymous")
-        if not reply_token or event.get("type") != "message":
-            continue
+        try:
+            reply_token = event.get("replyToken")
+            if not reply_token:
+                continue
 
-        msg = event.get("message", {})
-        msg_type = msg.get("type")
-        replies: list[dict[str, Any]] = []
+            event_type = event.get("type")
+            source = event.get("source", {})
+            session_id = source.get("userId") or source.get("groupId") or source.get("roomId") or "anonymous"
+            replies: list[dict[str, Any]] = []
 
-        if msg_type == "image" and token:
-            img_bytes = await fetch_line_image(msg["id"], token)
-            local_res = predict_local(img_bytes)
-            d_id = local_res["disease_id"]
-            note = None
-            if not local_res["is_custard_apple"] or local_res["low_confidence"]:
-                g_res = gemini_verify_image(img_bytes)
-                if g_res and not g_res.get("is_custard_apple", True):
-                    replies.append({
-                        "type": "text",
-                        "text": "ภาพนี้ดูเหมือนจะไม่ใช่ใบหรือผลน้อยหน่าครับ รบกวนถ่ายภาพใบหรือผลน้อยหน่าให้เห็นชัดๆ แล้วส่งมาใหม่อีกครั้งนะครับ",
-                        "quickReply": default_quick_reply(),
-                    })
-                elif g_res and g_res.get("disease_id") in DISEASES:
-                    d_id = g_res["disease_id"]
-                    note = g_res.get("note_th")
-                elif not local_res["is_custard_apple"]:
-                    replies.append({
-                        "type": "text",
-                        "text": "ภาพนี้ดูเหมือนจะไม่ใช่ใบหรือผลน้อยหน่าครับ รบกวนถ่ายภาพใบหรือผลน้อยหน่าให้เห็นชัดๆ แล้วส่งมาใหม่อีกครั้งนะครับ",
-                        "quickReply": default_quick_reply(),
-                    })
-                else:
-                    note = "ภาพอาจไม่ชัด 100% หากไม่แน่ใจลองถ่ายใกล้รอยโรคเพิ่มอีกมุมนะครับ"
-
-            if not replies:
-                _set_line_session(user_id, d_id)
-                replies.append(build_diagnosis_flex(DISEASES[d_id], local_res["confidence_pct"], note))
-
-        elif msg_type == "text":
-            text = (msg.get("text") or "").strip()
-            if "วิธีใช้" in text or "ข้อแนะนำ" in text:
+            if event_type == "follow":
                 replies.append(build_guide_flex())
-            elif "ตรวจสอบโรค" in text:
-                replies.append({
-                    "type": "text",
-                    "text": "ส่งรูปใบหรือผลน้อยหน่าเข้ามาในแชทนี้ได้เลยครับ กดปุ่ม 'ถ่ายรูปตรวจโรค' ด้านล่างได้ทันทีครับ",
-                    "quickReply": default_quick_reply(),
-                })
-            elif "โรคในน้อยหน่า" in text or "7 โรค" in text:
-                replies.append(build_diseases_carousel(DISEASES, base_url=base_url))
-            elif "ฤดู" in text or "ความเสี่ยง" in text:
-                replies.append(build_seasons_carousel(SEASONS, DISEASES))
-            elif text.startswith("วิธีรักษา "):
-                target = text.replace("วิธีรักษา ", "", 1).strip()
-                if target in DISEASES:
-                    _set_line_session(user_id, target)
-                    replies.append(build_diagnosis_flex(DISEASES[target], 100.0))
-            if not replies:
-                matched_id = next((k for k in DISEASES if k in text), None) or _get_line_session(user_id)
-                ans = answer_farmer_question(text, matched_id)
-                replies.append({"type": "text", "text": ans, "quickReply": default_quick_reply()})
+            elif event_type == "message":
+                msg = event.get("message", {})
+                msg_type = msg.get("type")
 
-        if replies and token:
-            await reply_line_messages(reply_token, replies, token)
+                if msg_type == "image" and token:
+                    img_bytes = await fetch_line_image(msg["id"], token)
+                    local_res = await run_in_threadpool(predict_local, img_bytes, "th")
+                    d_id = local_res["disease_id"]
+                    note = None
+                    if not local_res["is_custard_apple"] or local_res["low_confidence"]:
+                        g_res = await run_in_threadpool(gemini_verify_image, img_bytes, "th")
+                        if g_res and not g_res.get("is_custard_apple", True):
+                            replies.append({
+                                "type": "text",
+                                "text": "ภาพนี้ดูเหมือนจะไม่ใช่ใบหรือผลน้อยหน่าครับ รบกวนถ่ายภาพใบหรือผลน้อยหน่าให้เห็นชัดๆ แล้วส่งมาใหม่อีกครั้งนะครับ",
+                                "quickReply": default_quick_reply(),
+                            })
+                        elif g_res and g_res.get("disease_id") in DISEASES:
+                            d_id = g_res["disease_id"]
+                            note = g_res.get("note_th")
+                        elif not local_res["is_custard_apple"]:
+                            replies.append({
+                                "type": "text",
+                                "text": "ภาพนี้ดูเหมือนจะไม่ใช่ใบหรือผลน้อยหน่าครับ รบกวนถ่ายภาพใบหรือผลน้อยหน่าให้เห็นชัดๆ แล้วส่งมาใหม่อีกครั้งนะครับ",
+                                "quickReply": default_quick_reply(),
+                            })
+                        else:
+                            note = "ภาพอาจไม่ชัด 100% หากไม่แน่ใจลองถ่ายใกล้รอยโรคเพิ่มอีกมุมนะครับ"
+
+                    if not replies:
+                        _set_line_session(session_id, d_id)
+                        replies.append(build_diagnosis_flex(DISEASES[d_id], local_res["confidence_pct"], note))
+
+                elif msg_type == "text":
+                    text = (msg.get("text") or "").strip()
+                    if "วิธีใช้" in text or "ข้อแนะนำ" in text:
+                        replies.append(build_guide_flex())
+                    elif "ตรวจสอบโรค" in text:
+                        replies.append({
+                            "type": "text",
+                            "text": "ส่งรูปใบหรือผลน้อยหน่าเข้ามาในแชทนี้ได้เลยครับ กดปุ่ม 'ถ่ายรูปตรวจโรค' ด้านล่างได้ทันทีครับ",
+                            "quickReply": default_quick_reply(),
+                        })
+                    elif "โรคในน้อยหน่า" in text or "7 โรค" in text:
+                        replies.append(build_diseases_carousel(DISEASES, base_url=base_url))
+                    elif "ฤดู" in text or "ความเสี่ยง" in text:
+                        replies.append(build_seasons_carousel(SEASONS, DISEASES))
+                    elif text.startswith("วิธีรักษา "):
+                        target = text.replace("วิธีรักษา ", "", 1).strip()
+                        if target in DISEASES:
+                            _set_line_session(session_id, target)
+                            replies.append(build_diagnosis_flex(DISEASES[target], 100.0))
+                    if not replies:
+                        matched_id = next((k for k in DISEASES if k in text), None) or _get_line_session(session_id)
+                        ans = await run_in_threadpool(answer_farmer_question, text, matched_id, "th")
+                        replies.append({"type": "text", "text": ans, "quickReply": default_quick_reply()})
+                else:
+                    replies.append({
+                        "type": "text",
+                        "text": "ขออภัยครับ ตอนนี้ระบบรองรับเฉพาะข้อความและรูปภาพใบ/ผลน้อยหน่าครับ กดปุ่มด้านล่างเพื่อส่งรูปได้เลยครับ",
+                        "quickReply": default_quick_reply(),
+                    })
+
+            if replies and token:
+                await reply_line_messages(reply_token, replies, token)
+        except Exception as exc:
+            print(f"LINE_EVENT_ERROR: {exc}", flush=True)
 
     return {"status": "ok"}
 

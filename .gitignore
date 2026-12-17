@@ -8,6 +8,10 @@ backend/__pycache__/
 .pytest_cache/
 *.pyc
 .DS_Store
+mobile/node_modules/
+mobile/android/.gradle/
+mobile/android/build/
+mobile/android/app/build/
 
 Dataset_Clean/**
 !Dataset_Clean/Anthracnose/

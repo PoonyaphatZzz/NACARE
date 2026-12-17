@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">NACARE</string>
+    <string name="title_activity_main">NACARE</string>
+    <string name="package_name">com.nacare.app</string>
+    <string name="custom_url_scheme">com.nacare.app</string>
+</resources>

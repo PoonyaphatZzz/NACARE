@@ -1,0 +1,9 @@
+{
+  "appId": "com.nacare.app",
+  "appName": "NACARE",
+  "webDir": "www",
+  "server": {
+    "url": "https://nacare.onrender.com/web/",
+    "cleartext": false
+  }
+}

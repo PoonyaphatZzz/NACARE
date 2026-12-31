@@ -8,6 +8,7 @@ import json
 import sys
 from pathlib import Path
 
+import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 from PIL import Image, ImageFilter
@@ -32,6 +33,7 @@ client = TestClient(main.app)
 def isolated_db(tmp_path, monkeypatch):
     monkeypatch.setattr(main, "DB_PATH", tmp_path / "test_nacare.db")
     monkeypatch.setattr(main, "FEEDBACK_IMG_DIR", tmp_path / "feedback_images")
+    monkeypatch.setenv("GEMINI_API_KEY", "")  # tests must never spend the real quota
     main.init_db()
 
 
@@ -242,6 +244,16 @@ def test_predict_returns_heatmap():
     with Image.open(io.BytesIO(raw)) as heat, Image.open(MEALY) as photo:
         assert heat.format == "JPEG" and max(heat.size) <= 640
         assert abs(heat.width / heat.height - photo.width / photo.height) < 0.02
+        before = np.asarray(photo.convert("L").resize(heat.size), dtype=float)
+        after = np.asarray(heat.convert("L"), dtype=float)
+        kept = np.abs(after - before) < 12  # influential area stays as it was, the rest is dimmed
+        assert 0.02 < kept.mean() < 0.6 and after[~kept].mean() < before[~kept].mean() * 0.7
+
+
+def test_healthy_result_has_no_heatmap():
+    healthy = BACKEND_DIR.parent / "web" / "healthy-fruit.jpg"
+    data = client.post("/api/predict", files={"file": ("h.jpg", healthy.read_bytes(), "image/jpeg")}).json()
+    assert data["disease_id"] == "Healthy_Fruit" and data["heatmap"] is None
 
 
 @pytest.mark.parametrize("gemini_id, has_heatmap", [("Mealy Bug", True), ("Anthracnose", False)])
@@ -308,6 +320,30 @@ def _line_reply(monkeypatch, message):
     sig = base64.b64encode(hmac.new(b"test-line-secret", payload, hashlib.sha256).digest()).decode()
     client.post("/webhook/line", content=payload, headers={"x-line-signature": sig})
     return json.dumps(sent, ensure_ascii=False)
+
+
+@pytest.mark.parametrize("answer, rejected", [("no", True), ("yes", False), ("unsure", False), (None, False)])
+def test_plant_check_only_turns_away_a_clear_no(monkeypatch, answer, rejected):
+    monkeypatch.setattr(main, "gemini_plant_check", lambda _b: answer)
+    data = client.post("/api/predict", files={"file": ("m.jpg", MEALY.read_bytes(), "image/jpeg")}).json()
+    assert data["is_custard_apple"] is not rejected
+    assert data["disease_id"] == (None if rejected else "Mealy Bug")
+    if not rejected:
+        assert data["confidence_level"] == "high" and data["heatmap"] and data["source"] == "local_model"
+    reply = _line_reply(monkeypatch, {"type": "image", "id": "1"})
+    assert ("ไม่ใช่น้อยหน่า" in reply) is rejected and ("เพลี้ยแป้ง" in reply) is not rejected
+
+
+@pytest.mark.parametrize("text, expected", [
+    ('{"subject": "orange", "custard_apple": "no"}', "no"), ('[{"custard_apple": "Yes"}]', "yes"),
+    ('{"custard_apple": null}', None), ('{"custard_apple": false}', None), ("not json", None), ("[]", None),
+])
+def test_plant_check_reads_reply_safely(monkeypatch, text, expected):
+    class Fake:
+        def __init__(self): self.models = self
+        def generate_content(self, **_): return type("R", (), {"text": text})
+    monkeypatch.setattr(main, "get_gemini_client", Fake)
+    assert main.gemini_plant_check(MEALY.read_bytes()) == expected
 
 
 def test_line_treatment_button_shows_no_confidence(monkeypatch):

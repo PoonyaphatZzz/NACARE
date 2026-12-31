@@ -102,7 +102,7 @@ def build_guide_flex() -> dict[str, Any]:
                     {"type": "text", "text": "จ่อกล้องให้เห็นจุดดำหรือใบที่มีอาการชัดๆ (หลีกเลี่ยงย้อนแสง)", "size": "sm", "color": "#444444", "wrap": True},
                     {"type": "separator"},
                     {"type": "text", "text": "2. ส่งรูปเข้ามาในแชทนี้ได้เลย", "weight": "bold", "size": "md", "color": "#1B4332", "wrap": True},
-                    {"type": "text", "text": "รอสักครู่ ระบบจะบอกชื่อโรค ระดับความเสี่ยง และวิธีแก้ให้ทันที", "size": "sm", "color": "#444444", "wrap": True},
+                    {"type": "text", "text": "รอสักครู่ ระบบจะบอกชื่อโรค ระดับความเสี่ยง และวิธีแก้ให้ทันที รูปจะถูกส่งให้ Google Gemini ช่วยดูด้วย อย่าถ่ายติดหน้าคนหรือข้อมูลส่วนตัว", "size": "sm", "color": "#444444", "wrap": True},
                     {"type": "separator"},
                     {"type": "text", "text": "3. กดปุ่มถามต่อได้เลย ไม่ต้องพิมพ์ยาว", "weight": "bold", "size": "md", "color": "#1B4332", "wrap": True},
                     {"type": "text", "text": "เช่น ถามวิธีป้องกัน หรือฝนตกบ่อยควรดูแลอย่างไร", "size": "sm", "color": "#444444", "wrap": True},
@@ -144,9 +144,9 @@ def build_diagnosis_flex(disease: dict[str, Any], status: str | None = None, not
         body_contents.append({"type": "text", "text": status, "size": "sm", "color": "#5C665F", "wrap": True})
     if heatmap_url:
         body_contents.extend([
-            {"type": "text", "text": "🌡️ จุดที่ AI มอง", "weight": "bold", "size": "md", "color": "#1B4332", "margin": "md"},
+            {"type": "text", "text": "🔦 จุดที่ AI มอง", "weight": "bold", "size": "md", "color": "#1B4332", "margin": "md"},
             {"type": "image", "url": heatmap_url, "size": "full", "aspectRatio": "1:1", "aspectMode": "fit", "action": {"type": "uri", "label": "ดูภาพใหญ่", "uri": heatmap_url}},
-            {"type": "text", "text": "สีแดงคือจุดที่มีผลต่อคำตอบของ AI มากที่สุด ไม่ใช่ตำแหน่งแผลที่ยืนยันแล้ว", "size": "xs", "color": "#5C665F", "wrap": True},
+            {"type": "text", "text": "ส่วนที่สว่างคือจุดที่มีผลต่อคำตอบของ AI มากที่สุด ไม่ใช่ตำแหน่งแผลที่ยืนยันแล้ว", "size": "xs", "color": "#5C665F", "wrap": True},
         ])
     body_contents.extend([
         {

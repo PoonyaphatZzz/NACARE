@@ -1,7 +1,9 @@
 """NACARE Shared Backend API for Website, LINE Chatbot, and future Mobile App."""
 
+import asyncio
 import base64
 import contextlib
+import functools
 import io
 import json
 import os
@@ -144,7 +146,9 @@ def load_classifier():
     if ONNX_PATH.exists() and CLASS_NAMES_PATH.exists():
         try:
             import onnxruntime as ort
-            sess = ort.InferenceSession(str(ONNX_PATH), providers=["CPUExecutionProvider"])
+            opts = ort.SessionOptions()
+            opts.intra_op_num_threads = 1  # the free host has a fraction of one CPU, extra threads only burn it
+            sess = ort.InferenceSession(str(ONNX_PATH), opts, providers=["CPUExecutionProvider"])
             classes = json.loads(CLASS_NAMES_PATH.read_text(encoding="utf-8"))
             protos = None
             thresh = 0.52
@@ -187,6 +191,12 @@ def get_gemini_client():
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
     if not api_key:
         return None
+    return _gemini_client(api_key)
+
+
+@functools.lru_cache(maxsize=1)
+def _gemini_client(api_key: str):
+    """Reused so each scan does not pay for a new secure connection."""
     from google import genai
     return genai.Client(api_key=api_key)
 
@@ -244,10 +254,6 @@ def predict_local(image_bytes: bytes, lang: str = "th") -> dict[str, Any]:
     )
     top_id, top_conf = ranked[0]
     is_custard = ood_sim >= OOD_THRESH
-    # A healthy result has no damage to point at, so skip the second look at double resolution
-    heatmap = None
-    if DISEASES[top_id]["part"] != "healthy":
-        heatmap = render_heatmap(rgb, cam, run_model(preprocess_rgb(rgb, 448), CLASS_NAMES.index(top_id))[2])
     return {
         "is_custard_apple": is_custard,
         "ood_sim": round(ood_sim, 3),
@@ -255,9 +261,26 @@ def predict_local(image_bytes: bytes, lang: str = "th") -> dict[str, Any]:
         "confidence_pct": round(top_conf, 2),
         "low_confidence": top_conf < 65.0,
         "top_predictions": [{"disease_id": k, "confidence_pct": round(v, 2)} for k, v in ranked[:3]],
-        "heatmap": heatmap,
+        "heatmap_input": (rgb, cam),
         "photo_issue": photo_issue(rgb),
     }
+
+
+def make_heatmap(local_res: dict[str, Any]) -> bytes | None:
+    """Takes a second look at double resolution. A healthy result has no damage to point at, so it gets none."""
+    if DISEASES[local_res["disease_id"]]["part"] == "healthy":
+        return None
+    rgb, cam = local_res["heatmap_input"]
+    fine = run_model(preprocess_rgb(rgb, 448), CLASS_NAMES.index(local_res["disease_id"]))[2]
+    return render_heatmap(rgb, cam, fine)
+
+
+async def check_plant_and_draw(local_res: dict[str, Any], image_bytes: bytes) -> tuple[bool, bytes | None]:
+    """Is it clearly another plant, and the heatmap. Drawn while waiting for Gemini, so the farmer waits once."""
+    answer, heatmap = await asyncio.gather(
+        run_in_threadpool(gemini_plant_check, image_bytes), run_in_threadpool(make_heatmap, local_res)
+    )
+    return answer == "no", heatmap
 
 
 # How often answers were right in cross-validation, measured in ml/results/README.md (1 Jan 2027).
@@ -485,8 +508,13 @@ async def predict_endpoint(file: UploadFile = File(...), lang: str = Form("th"))
     disease_id = local_res["disease_id"]
     source = "local_model"
     note = None
+    heatmap = None
+    other_plant = False
+    confident = local_res["is_custard_apple"] and not local_res["low_confidence"]
+    if confident:
+        other_plant, heatmap = await check_plant_and_draw(local_res, image_bytes)
 
-    if not local_res["is_custard_apple"] or local_res["low_confidence"]:
+    if not confident:
         g_res = await run_in_threadpool(gemini_verify_image, image_bytes, lang_norm)
         if g_res and not g_res.get("is_custard_apple", True):
             fallback_note = (
@@ -530,7 +558,7 @@ async def predict_endpoint(file: UploadFile = File(...), lang: str = Form("th"))
                 "top_predictions": local_res["top_predictions"],
             }
     # The local model can be sure about other plants too. Gemini may only turn the photo away here, never change the answer
-    elif await run_in_threadpool(gemini_plant_check, image_bytes) == "no":
+    elif other_plant:
         return {
             "is_custard_apple": False,
             "disease_id": None,
@@ -545,7 +573,8 @@ async def predict_endpoint(file: UploadFile = File(...), lang: str = Form("th"))
 
     # The heatmap and confidence belong to the local model's answer, so drop both when Gemini picked another disease
     same_answer = disease_id == local_res["disease_id"]
-    heatmap = local_res["heatmap"] if same_answer else None
+    if not confident and same_answer:
+        heatmap = await run_in_threadpool(make_heatmap, local_res)
     return {
         "is_custard_apple": True,
         "disease_id": disease_id,
@@ -678,7 +707,12 @@ async def line_webhook(request: Request):
                     d_id = local_res["disease_id"]
                     status = LINE_LEVELS.get(confidence_level(d_id, local_res["confidence_pct"]))
                     note = None
-                    if not local_res["is_custard_apple"] or local_res["low_confidence"]:
+                    heatmap = None
+                    other_plant = False
+                    confident = local_res["is_custard_apple"] and not local_res["low_confidence"]
+                    if confident:
+                        other_plant, heatmap = await check_plant_and_draw(local_res, img_bytes)
+                    if not confident:
                         g_res = await run_in_threadpool(gemini_verify_image, img_bytes, "th")
                         if g_res and not g_res.get("is_custard_apple", True):
                             replies.append({
@@ -705,7 +739,7 @@ async def line_webhook(request: Request):
                             )
                             status = f"⚠️ AI ไม่แน่ใจ อาจเป็น: {guesses}"
                             note = "ลองถ่ายใหม่ให้ใกล้และชัดขึ้น เห็นรอยผิดปกติเต็มภาพนะครับ"
-                    elif await run_in_threadpool(gemini_plant_check, img_bytes) == "no":
+                    elif other_plant:
                         replies.append({"type": "text", "text": OTHER_PLANT_NOTE["th"], "quickReply": default_quick_reply()})
 
                     photo_warning = PHOTO_WARNINGS.get(local_res["photo_issue"])
@@ -715,8 +749,10 @@ async def line_webhook(request: Request):
                         _set_line_session(session_id, d_id)
                         note = "\n".join(filter(None, [photo_warning, note, SIMILAR_FRUIT_HINT if d_id in SIMILAR_FRUIT else None])) or None
                         heatmap_url = None
-                        if local_res["heatmap"] and d_id == local_res["disease_id"] and base_url.startswith("https://"):
-                            heatmap_url = f"{base_url}/api/heatmap/{store_line_heatmap(local_res['heatmap'])}.jpg"
+                        if not confident and d_id == local_res["disease_id"]:
+                            heatmap = await run_in_threadpool(make_heatmap, local_res)
+                        if heatmap and base_url.startswith("https://"):
+                            heatmap_url = f"{base_url}/api/heatmap/{store_line_heatmap(heatmap)}.jpg"
                         replies.append(build_diagnosis_flex(DISEASES[d_id], status, note, heatmap_url))
 
                 elif msg_type == "text":

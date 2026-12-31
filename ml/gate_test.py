@@ -2,7 +2,8 @@
   pick        เลือกภาพที่โมเดลในแอปปล่อยผ่านด้วยความมั่นใจ >= 65% -> ml/gate_photos.csv
   dev | test  ส่งให้ Gemini ด้วยฟังก์ชันเดียวกับแอป -> ml/results/gate_<ชุด>.csv (ทำต่อจากที่ค้างได้ หยุดเมื่อโควตาหมด)
 """
-import csv, random, sys, time
+import csv, random, re, sys, threading, time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -55,17 +56,27 @@ def ask(part):
     out = ROOT / f"ml/results/gate_{part}.csv"
     done = {r["file"]: r for r in rows(out)} if out.exists() else {}
     todo = [r for r in rows(PHOTOS) if r["set"] == part and r["file"] not in done]
-    fails = 0
-    for r in todo:
+    quota, lock = threading.Event(), threading.Lock()
+
+    def log(msg, **_):  # โควตาหมดเป็นผลจากการยิงทดสอบ ไม่ใช่ผลของด่าน จึงหยุดและไม่บันทึก
+        if "429" in msg: quota.set()
+        print(msg[:90], re.findall(r"quota(?:Id|Value).: .([\w-]+)|retryDelay.: .(\w+)", msg), flush=True)
+    main.print = log
+
+    def one(k):
+        i, r = k; time.sleep(i * 4.5)  # โควตาราว 15 ครั้งต่อนาที และใช้คีย์เดียวกับเว็บจริง
+        if quota.is_set(): return
         data = (ROOT / r["file"]).read_bytes(); t = time.perf_counter()
         ans = main.gemini_plant_check(data); sec = time.perf_counter() - t
-        done[r["file"]] = {**r, "answer": ans or "", "seconds": round(sec, 2)}
-        with open(out, "w", newline="", encoding="utf-8") as h:
-            w = csv.DictWriter(h, next(iter(done.values()))); w.writeheader(); w.writerows(done.values())
-        fails = 0 if ans else fails + 1
-        if fails == 3: print("หยุด: Gemini ไม่ตอบ 3 ครั้งติด"); break
-        time.sleep(max(0, 5 - sec))  # คีย์เดียวกับเว็บจริง จึงไม่ยิงถี่
-    report(list(done.values()))
+        if ans is None and quota.is_set(): return
+        with lock:
+            done[r["file"]] = {**r, "answer": ans or "", "seconds": round(sec, 2)}
+            with open(out, "w", newline="", encoding="utf-8") as h:
+                w = csv.DictWriter(h, next(iter(done.values()))); w.writeheader(); w.writerows(done.values())
+    with ThreadPoolExecutor(len(todo) or 1) as e: list(e.map(one, enumerate(todo)))
+    if quota.is_set(): print("หยุด: โควตาหมด รันคำสั่งเดิมเพื่อทำต่อ")
+    order = {r["file"]: i for i, r in enumerate(rows(PHOTOS))}
+    report(sorted(done.values(), key=lambda r: order[r["file"]]))
 
 
 def report(d):

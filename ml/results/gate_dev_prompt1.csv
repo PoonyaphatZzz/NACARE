@@ -1,0 +1,23 @@
+file,group,want,set,local,conf,answer,seconds
+Dataset_Clean/Anthracnose/Anthracnose799.jpg,Anthracnose,pass,dev,Anthracnose,99.99,yes,2.27
+Dataset_Clean/Blank Canker/BlankCanker767.jpg,Blank Canker,pass,dev,Blank Canker,100.0,yes,2.39
+Dataset_Clean/Diplodia Rot/DiplodiaRot1110.jpg,Diplodia Rot,pass,dev,Diplodia Rot,100.0,yes,2.7
+Dataset_Clean/Healthy_Fruit/custardapple_172_jpg.rf.1LEC0w0cxdten2deTWvL.jpg,Healthy_Fruit,pass,dev,Mealy Bug,96.32,yes,1.71
+Dataset_Clean/Healthy_Leaves/IMG20250125130029.jpg,Healthy_Leaves,pass,dev,Healthy_Leaves,99.98,yes,2.06
+Dataset_Clean/Leaf spot on Leaves/LeafspotLeaf145.jpg,Leaf spot on Leaves,pass,dev,Leaf spot on Leaves,99.9,yes,4.07
+Dataset_Clean/Leaf spot on fruit/Leafspotfruit579.jpg,Leaf spot on fruit,pass,dev,Leaf spot on fruit,100.0,yes,1.74
+Dataset_Clean/Mealy Bug/MealyBug1035.jpg,Mealy Bug,pass,dev,Mealy Bug,100.0,,3.48
+Dataset_New4/iNaturalist/Healthy_Leaves/inat_393120974_720530684.jpg,on_tree,pass,dev,Leaf spot on Leaves,86.57,yes,3.37
+Dataset_New4/iNaturalist/Healthy_Leaves/inat_170622589_295961307.jpg,on_tree,pass,dev,Leaf spot on Leaves,98.43,yes,2.18
+Dataset_New2/iNaturalist_Atemoya/Field_OnTree/inat_247532384_442113223.jpg,atemoya,pass,dev,Healthy_Fruit,86.98,yes,1.54
+Dataset_New2/GBIF_Guava/Field_OnTree/gbif_5076914378.jpg,guava,block,dev,Leaf spot on Leaves,90.77,no,2.48
+Dataset_New2/GBIF_Guava/Field_OnTree/gbif_6414015980.jpg,guava,block,dev,Leaf spot on Leaves,99.95,no,2.38
+Dataset_New2/GBIF_Mango/Field_OnTree/gbif_5838408734.jpg,mango,block,dev,Leaf spot on Leaves,99.77,yes,1.77
+Dataset_New2/GBIF_Mango/Field_OnTree/gbif_5828782360.jpg,mango,block,dev,Healthy_Fruit,88.22,no,3.88
+Dataset_New2/GBIF_Soursop/Field_OnTree/gbif_4067327908.jpg,soursop,block,dev,Healthy_Fruit,99.71,yes,2.75
+Dataset_New/Zenodo_FieldVitis/Not_Custard_Apple/Leaf_blight_124.jpg,Zenodo_FieldVitis,block,dev,Leaf spot on Leaves,99.98,no,1.86
+Dataset_New/Zenodo_GuavaPsyllid/Not_Custard_Apple/20240324_162618_jpg.rf.64822a2ce1b9ecb1b833acfe575ab7d2.jpg,Zenodo_GuavaPsyllid,block,dev,Leaf spot on Leaves,99.82,no,1.13
+Dataset_New/Mendeley_SoursopBD/Not_Custard_Apple/Healthy_Healthy (345).jpg,Mendeley_SoursopBD,block,dev,Healthy_Leaves,99.99,unsure,1.7
+Dataset_New/Mendeley_Soil/Not_Custard_Apple/Soil_Sample_6_1X_IMG_20210127_010056_4.jpg,Mendeley_Soil,block,dev,Healthy_Fruit,98.46,no,2.15
+Dataset_New/Kaggle_IntelScenes/Not_Custard_Apple/buildings_3921.jpg,Kaggle_IntelScenes,block,dev,Healthy_Fruit,83.99,no,1.08
+Dataset_New2/GBIF_Cherimoya/Field_OnTree/gbif_6423139815_1.jpg,cherimoya,separate,dev,Mealy Bug,99.67,yes,1.07

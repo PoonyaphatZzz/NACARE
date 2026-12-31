@@ -320,7 +320,8 @@ PLANT_CHECK_PROMPT = (
     '{"subject": "short name", "custard_apple": "yes" or "no" or "unsure"}\n'
     'Say "yes" for custard apple / sugar apple (Annona squamosa), atemoya and their hybrids: leaf, fruit, branch or whole tree, '
     "including diseased, rotten, blackened or insect-covered parts.\n"
-    'Say "no" only if you can clearly see that it is something else, such as another plant species, soil, an object, a person or a place.\n'
+    'Say "no" only if you can clearly see that it is something else, such as another plant species, soil, an object, a person or a place. '
+    "Soursop (Annona muricata, fruit with soft spines) is a different plant, so it is a \"no\".\n"
     'Say "unsure" if it could be custard apple but the photo is too close, blurry or damaged to tell.'
 )
 

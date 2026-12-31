@@ -1,5 +1,7 @@
 """เรนเดอร์ต้นน้อยหน่าจำลอง (Blender 4.5 LTS บน Colab)
-blender -b --python-exit-code 1 -P ml/orchard/render.py -- --out /content/out --seeds 1 2 3"""
+python ml/orchard/leaf.py /content/skin
+blender -b --python-exit-code 1 -P ml/orchard/render.py -- --skin /content/skin --out /content/out --seeds 1 2 3
+ต้นแรกได้ 5 มุม (ทั้งต้น ใบ ใบย้อนแสง ผล ด้านบน) ต้นอื่นได้ทั้งต้นกับด้านบน"""
 import argparse
 import sys
 import time
@@ -14,19 +16,21 @@ import tree
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--out", type=Path, required=True)
+ap.add_argument("--skin", type=Path, required=True)
 ap.add_argument("--seeds", type=int, nargs="+", default=[1])
 ap.add_argument("--height", type=float, nargs="+", default=[2.6])
 ap.add_argument("--crown", type=float, nargs="+", default=[3.0])
 ap.add_argument("--fruits", type=int, default=24)
-ap.add_argument("--samples", type=int, default=192)
-ap.add_argument("--size", type=int, nargs=2, default=[1440, 1080])
+ap.add_argument("--samples", type=int, default=384)
+ap.add_argument("--size", type=int, nargs=2, default=[1920, 1440])
 args = ap.parse_args(sys.argv[sys.argv.index("--") + 1:])
 args.out.mkdir(parents=True, exist_ok=True)
 scene: bpy.types.Scene = bpy.context.scene
+SUN = np.array([0.0, -np.cos(np.radians(48)), np.sin(np.radians(48))])  # ทิศไปหาดวงอาทิตย์ สูง 48 องศา
 
 
 # ---------- รูปทรง
-def make_mesh(name, m, mat):
+def make_mesh(name, m, *mats):
     me = bpy.data.meshes.new(name); nf = len(m["f"])
     me.vertices.add(len(m["v"])); me.vertices.foreach_set("co", m["v"].astype(np.float32).ravel())
     me.loops.add(nf * 4); me.loops.foreach_set("vertex_index", m["f"].astype(np.int32).ravel())
@@ -34,7 +38,11 @@ def make_mesh(name, m, mat):
     if "uv" in m:
         me.uv_layers.new(name="UVMap").data.foreach_set("uv", m["uv"][m["f"].ravel()].astype(np.float32).ravel())
     me.attributes.new("tint", "FLOAT_COLOR", "POINT").data.foreach_set("color", m["c"].astype(np.float32).ravel())
-    me.update(calc_edges=True); me.shade_smooth(); me.materials.append(mat)
+    for mat in mats:
+        me.materials.append(mat)
+    if "torn" in m:
+        me.polygons.foreach_set("material_index", m["torn"].astype(np.int32))
+    me.update(calc_edges=True); me.shade_smooth()
     return me
 
 
@@ -79,32 +87,40 @@ class Nodes:
         self.new("ShaderNodeOutputMaterial", {"Surface": shader.outputs[0]}); return self.mat
 
 
-def leaf_material():
-    n = Nodes("leaf"); tex = tree.leaf_texture(); h, w, _ = tex.shape
-    img = bpy.data.images.new("leaf_detail", w, h, is_data=True); img.pixels.foreach_set(tex.ravel()); img.update(); img.pack()
-    sep = n.new("ShaderNodeSeparateColor", {"Color": n.new("ShaderNodeTexImage", image=img, extension="EXTEND").outputs["Color"]}).outputs
-    tint = n.new("ShaderNodeAttribute", attribute_name="tint").outputs["Color"]
-    col = n.mix(n.math("MULTIPLY", sep["Green"], 0.45), tint, (0.02, 0.05, 0.012, 1))
-    col = n.mix(n.math("MULTIPLY", sep["Red"], 0.6), col, (0.2, 0.27, 0.07, 1))
-    back = n.new("ShaderNodeNewGeometry").outputs["Backfacing"]
-    col = n.mix(n.math("MULTIPLY", back, 0.45), col, (0.19, 0.25, 0.13, 1))  # หลังใบซีดกว่า
-    nor = n.bump(sep["Blue"], 0.55, 0.0012)
-    rough = n.math("ADD", n.math("MULTIPLY", back, 0.25), 0.46)
-    front = n.new("ShaderNodeBsdfPrincipled", {"Base Color": col, "Roughness": rough, "Specular IOR Level": 0.4, "Normal": nor})
-    glow = n.mix(0.75, col, (0.3, 0.46, 0.05, 1))
-    glow = n.mix(n.math("MULTIPLY", sep["Red"], 0.5), glow, (0.08, 0.12, 0.02, 1))
-    thru = n.new("ShaderNodeBsdfTranslucent", {"Color": glow, "Normal": nor})
-    return n.done(n.new("ShaderNodeMixShader", {0: 0.32, 1: front.outputs[0], 2: thru.outputs[0]}))
+def leaf_material(torn):
+    """แสงสะท้อนบวกแสงลอดใบ ลายจาก leaf.py; หลังใบใช้ความสูงกลับด้าน เส้นที่เป็นร่องด้านหน้าจึงนูนด้านหลัง"""
+    n = Nodes("leaf_torn" if torn else "leaf")
+
+    def tex(name, data):
+        img = bpy.data.images.load(str(args.skin / f"leaf_{name}.png"), check_existing=True); img.colorspace_settings.name = "Non-Color" if data else "sRGB"
+        return n.new("ShaderNodeTexImage", image=img, extension="EXTEND", interpolation="Cubic" if name == "height" else "Linear").outputs["Color"]
+    tint = n.new("ShaderNodeAttribute", attribute_name="tint").outputs["Color"]; back = n.new("ShaderNodeNewGeometry").outputs["Backfacing"]
+    col = n.mix(1.0, n.mix(back, tex("front", False), tex("back", False)), tint, "MULTIPLY"); thru = n.mix(1.0, tex("through", False), tint, "MULTIPLY")
+    mask = n.new("ShaderNodeSeparateColor", {"Color": tex("mask", True)}).outputs
+    flip = n.math("SUBTRACT", 1.0, n.math("MULTIPLY", back, 2.0)); height = n.math("MULTIPLY", n.math("SUBTRACT", tex("height", True), 0.5), flip)
+    nor = n.bump(height, 1.0, 0.0014)  # ช่วงความสูง 1.4 มม. ตรงกับ H_MIN, H_MAX ใน leaf.py
+    skin = n.new("ShaderNodeBsdfPrincipled", {"Base Color": col, "Roughness": n.math("ADD", mask["Green"], n.math("MULTIPLY", back, 0.27)), "Specular IOR Level": 0.5, "Normal": nor})
+    leaf = n.new("ShaderNodeAddShader", {0: skin.outputs[0], 1: n.new("ShaderNodeBsdfTranslucent", {"Color": thru, "Normal": nor}).outputs[0]})
+    return n.done(n.new("ShaderNodeMixShader", {0: mask["Red"], 1: n.new("ShaderNodeBsdfTransparent").outputs[0], 2: leaf.outputs[0]}) if torn else leaf)
+
+
+def petiole_material():
+    n = Nodes("petiole"); tint = n.new("ShaderNodeAttribute", attribute_name="tint").outputs["Color"]
+    return n.done(n.new("ShaderNodeBsdfPrincipled", {"Base Color": tint, "Roughness": 0.45, "Subsurface Weight": 0.2, "Subsurface Radius": (0.6, 1.0, 0.3), "Subsurface Scale": 0.001, "Normal": n.bump(n.noise(900.0), 0.3, 0.0002)}))
 
 
 def fruit_material():
-    n = Nodes("fruit"); tint = n.new("ShaderNodeAttribute", attribute_name="tint").outputs["Color"]
-    col = n.mix(n.math("MULTIPLY", n.noise(9.0, 8.0), 0.35), tint, (0.56, 0.62, 0.48, 1))  # นวล
-    spot = n.math("GREATER_THAN", n.noise(16.0, 2.0), 0.73)
-    col = n.mix(n.math("MULTIPLY", spot, 0.55), col, (0.09, 0.06, 0.03, 1))
-    grain = n.math("ADD", n.noise(60.0, 3.0), n.noise(14.0, 3.0))
-    return n.done(n.new("ShaderNodeBsdfPrincipled", {"Base Color": col, "Roughness": 0.68, "Specular IOR Level": 0.28, "Subsurface Weight": 0.12,
-        "Subsurface Radius": (0.6, 1.0, 0.35), "Subsurface Scale": 0.004, "Normal": n.bump(grain, 0.35, 0.0007)}))
+    """เปลือกเขียวเหลืองใต้นวลเทาอมเขียว นวลลอกเป็นหย่อมตรงยอดตา ผิวเป็นหลุมเล็กๆ"""
+    n = Nodes("fruit"); at = n.new("ShaderNodeAttribute", attribute_name="tint").outputs; tc = n.new("ShaderNodeTexCoord").outputs["Object"]
+    ramp = lambda v, lo, hi: n.new("ShaderNodeMapRange", {"Value": v, "From Min": lo, "From Max": hi}).outputs[0]
+    rubbed = n.math("MULTIPLY", ramp(n.noise(3.4, 12.0), 0.53, 0.58), ramp(at["Alpha"], 0.45, 0.8)); fine = n.noise(26.0, 8.0)
+    wax = n.math("MULTIPLY", n.math("SUBTRACT", 1.0, n.math("MULTIPLY", rubbed, 0.85)), ramp(at["Alpha"], -0.05, 0.4))
+    col = n.mix(n.math("MULTIPLY", wax, 0.9), at["Color"], n.mix(fine, (0.33, 0.42, 0.28, 1), (0.47, 0.55, 0.42, 1)))
+    pit = n.new("ShaderNodeTexVoronoi", {"Vector": tc, "Scale": 34.0}).outputs["Distance"]; dot = n.math("MULTIPLY", n.math("LESS_THAN", pit, 0.1), n.math("GREATER_THAN", n.noise(11.0, 2.0), 0.52))
+    col = n.mix(n.math("MULTIPLY", dot, 0.7), col, (0.05, 0.035, 0.02, 1))
+    h = n.math("ADD", n.math("ADD", n.noise(8.0, 6.0), n.math("MULTIPLY", fine, 0.35)), n.math("MULTIPLY", ramp(pit, 0.0, 0.35), 0.18))
+    return n.done(n.new("ShaderNodeBsdfPrincipled", {"Base Color": col, "Roughness": n.math("SUBTRACT", 0.78, n.math("MULTIPLY", rubbed, 0.25)), "Specular IOR Level": 0.35, "Subsurface Weight": 0.1,
+        "Subsurface Radius": (0.6, 1.0, 0.35), "Subsurface Scale": 0.003, "Normal": n.bump(h, 0.9, 0.0022)}))
 
 
 def bark_material():
@@ -133,7 +149,7 @@ def simple_environment():
     ground = {"v": np.c_[x.ravel(), y.ravel(), z.ravel()], "f": np.c_[q, q + k, q + k + 1, q + 1], "c": np.ones((k * k, 4))}
     add("พื้นดิน", make_mesh("ground", ground, soil_material()))
     world = bpy.data.worlds.new("sky"); scene.world = world; world.use_nodes = True; t = world.node_tree
-    sky = t.nodes.new("ShaderNodeTexSky"); sky.sky_type = "NISHITA"; sky.sun_elevation = np.radians(48); sky.sun_rotation = np.radians(215)
+    sky = t.nodes.new("ShaderNodeTexSky"); sky.sky_type = "NISHITA"; sky.sun_elevation = np.radians(48); sky.sun_rotation = np.radians(180)
     sky.sun_size = np.radians(0.9); sky.dust_density = 1.6; sky.sun_intensity = 0.55
     bg = t.nodes["Background"]; bg.inputs["Strength"].default_value = 0.2; t.links.new(sky.outputs[0], bg.inputs["Color"])
 
@@ -185,24 +201,52 @@ def shoot(name):
     print(f"[ภาพ] {name} {sec:.0f} วินาที แสง {scene.view_settings.exposure:+.1f}", flush=True)
 
 
+def blocked(dg, start, way, dist=20.0):
+    return scene.ray_cast(dg, Vector(start), Vector(way), distance=dist)[0]
+
+
+def seen(dg, eye, points, tol):
+    """จำนวนจุดที่กล้องเห็นจริง ไม่มีอะไรบัง"""
+    hit = 0
+    for q in points:
+        ray = Vector(q - eye); ok, at, *_ = scene.ray_cast(dg, Vector(eye), ray.normalized(), distance=ray.length + tol); hit += bool(ok and (at - Vector(q)).length < tol)
+    return hit
+
+
 def best_fruit_view(fruits):
-    """มุมที่เห็นผลเต็มที่สุดและไม่ย้อนแสง หาโดยยิงเส้นตรงจากกล้องไปที่ผิวผล"""
-    dg = bpy.context.evaluated_depsgraph_get(); best = (-1, None, None); sun = np.array([-0.5, -0.6])
+    dg = bpy.context.evaluated_depsgraph_get(); best = (-1, None, None)
     for c, m, _ in fruits:
         R = np.linalg.norm(m[:, 0])
-        for az in np.linspace(0, 2 * np.pi, 20, endpoint=False):
-            for tilt in (-0.25, 0.0, 0.2):
-                d = np.array([np.cos(az), np.sin(az), tilt]); d /= np.linalg.norm(d); eye = c + d * 0.62
+        for az in np.linspace(0, 2 * np.pi, 24, endpoint=False):
+            for tilt in (-0.25, 0.0, 0.25):
+                d = tree.unit(np.array([np.cos(az), np.sin(az), tilt])); eye = c + d * 0.62
                 if eye[2] < 0.25:
                     continue
-                side = np.cross(d, tree.UP); side /= np.linalg.norm(side); up = np.cross(side, d); hit = 0
-                for a, b in [(0, 0)] + [(q * np.cos(w), q * np.sin(w)) for q in (0.5, 0.85) for w in np.linspace(0, 6.28, 8, endpoint=False)]:
-                    goal = c + R * (a * side + b * up); ray = Vector(goal - eye)
-                    ok, _, _, _, ob, _ = scene.ray_cast(dg, Vector(eye), ray.normalized(), distance=ray.length + R)
-                    hit += bool(ok and ob.name.startswith("ผล"))
-                score = hit + 2.5 * (d[:2] @ sun)
+                side = tree.unit(np.cross(d, tree.UP)); up = np.cross(side, d); disc = [(0, 0)] + [(q * np.cos(w), q * np.sin(w)) for q in (0.45, 0.8) for w in np.linspace(0, 6.28, 8, endpoint=False)]
+                face = [c + R * (a * side + b * up + d * (1 - a * a - b * b) ** 0.5) for a, b in disc]; score = seen(dg, eye, face, R * 0.35) + 3 * (d @ SUN) + 5 * (not blocked(dg, c + SUN * R * 1.3, SUN))
                 if score > best[0]:
                     best = (score, eye, c)
+    return best[1], best[2]
+
+
+def best_leaf_view(tr, against_sun):
+    """ใบที่หันเข้ากล้อง ไม่ถูกบัง และโดนแดดตรง; against_sun = กล้องอยู่คนละฝั่งกับแดด ให้เห็นแสงลอดใบ"""
+    dg = bpy.context.evaluated_depsgraph_get(); rng = np.random.default_rng(0); fr = tr["frames"]; V = tr["leaves"]["v"].reshape(len(fr["size"]), len(tree.LEAF_T), len(tree.LEAF_C), 3); best = (-1, None, None)
+    for i in rng.permutation(np.flatnonzero((fr["size"] > 0.1) & (fr["base"][:, 2] > 0.7) & ~tr["leaves"]["torn"].reshape(len(V), -1)[:, 0]))[:700]:
+        pts = V[i][[4, 8, 12, 16, 20]][:, [2, 4, 6]].reshape(-1, 3); mid = V[i, 12, 4]; nor = fr["n"][i] * (np.sign(fr["n"][i] @ SUN) or 1.0)
+        if nor @ SUN < 0.45 or sum(blocked(dg, q + SUN * 0.004, SUN) for q in pts[::3]) > 1:
+            continue
+        for _ in range(4):
+            d = tree.unit(nor * (-1 if against_sun else 1) + rng.normal(0, 0.28, 3)); eye = mid + d * 0.47
+            if eye[2] < 0.25 or (d @ SUN > -0.3 if against_sun else d @ SUN < 0.3):
+                continue
+            side = tree.unit(np.cross(d, tree.UP)); up = np.cross(side, d); spray = 0
+            for a in (-0.08, -0.04, 0.04, 0.08):
+                for b in (-0.055, 0.0, 0.055):
+                    way = Vector(mid + a * side + b * up - eye); ok, at, *_ = scene.ray_cast(dg, Vector(eye), way.normalized(), distance=0.62); spray += bool(ok and (at - Vector(eye)).length > 0.36)
+            score = seen(dg, eye, pts, 0.012) + 0.6 * spray
+            if score > best[0]:
+                best = (score, eye, mid)
     return best[1], best[2]
 
 
@@ -210,25 +254,30 @@ for ob in list(bpy.data.objects):
     bpy.data.objects.remove(ob, do_unlink=True)
 scene.render.engine = "CYCLES"
 scene.camera = add("กล้อง", bpy.data.cameras.new("camera"))
+scene.cycles.use_adaptive_sampling = True; scene.cycles.adaptive_threshold = 0.008
 scene.cycles.use_denoising = True; scene.cycles.denoiser = "OPENIMAGEDENOISE"
-scene.cycles.max_bounces = 10; scene.cycles.transmission_bounces = 6; scene.cycles.sample_clamp_indirect = 6
+scene.cycles.max_bounces = 16; scene.cycles.diffuse_bounces = 8; scene.cycles.transmission_bounces = 12; scene.cycles.transparent_max_bounces = 16; scene.cycles.sample_clamp_indirect = 6
 scene.view_settings.view_transform = "AgX"; scene.view_settings.look = "AgX - Medium High Contrast"
 simple_environment(); camera((0, -4, 1.5), (0, 0, 1), 35); pick_device()
 
-leaf, fruit, bark = leaf_material(), fruit_material(), bark_material()
+leaf, torn, petiole, fruit, bark = leaf_material(False), leaf_material(True), petiole_material(), fruit_material(), bark_material()
 fruit_meshes = [make_mesh(f"fruit{k}", tree.fruit_mesh(k), fruit) for k in range(4)]
 for n, seed in enumerate(args.seeds):
     H, W = (x[min(n, len(x) - 1)] for x in (args.height, args.crown))
     tr = tree.build(seed, H, W, fruits=args.fruits)
-    obs = [add("กิ่ง", make_mesh("wood", tr["wood"], bark)), add("ใบ", make_mesh("leaves", tr["leaves"], leaf))]
+    obs = [add("กิ่ง", make_mesh("wood", tr["wood"], bark)), add("ใบ", make_mesh("leaves", tr["leaves"], leaf, torn)), add("ก้านใบ", make_mesh("petioles", tr["petioles"], petiole))]
     for c, m, k in tr["fruits"]:
         M = np.eye(4); M[:3, :3] = m; M[:3, 3] = c; obs.append(add("ผล", fruit_meshes[k], Matrix(M.tolist())))
     bpy.context.view_layer.update()
-    print(f"[ต้น {seed}] สูง {H} พุ่ม {W} ม. ใบ {tr['n_leaves']} ผล {len(tr['fruits'])}", flush=True)
+    print(f"[ต้น {seed}] สูง {H} พุ่ม {W} ม. ใบ {len(tr['frames']['size'])} ผล {len(tr['fruits'])}", flush=True)
     far = max(H, W) * 1.75
-    camera((far * 0.55, -far * 0.95, 1.55), (0, 0, H * 0.48), 34); shoot(f"tree{seed}_1_whole")
-    eye, target = best_fruit_view(tr["fruits"]); camera(eye, target, 62, 8.0); shoot(f"tree{seed}_2_fruit")
-    camera((0, -0.01, 9.0), (0, 0, 0), 50); shoot(f"tree{seed}_3_top")
+    camera((far * 0.8, -far * 0.75, 1.55), (0, 0, H * 0.48), 34); shoot(f"tree{seed}_1_whole")
+    if n == 0:
+        for name, view in (("2_leaf", best_leaf_view(tr, False)), ("3_backlit", best_leaf_view(tr, True)), ("4_fruit", best_fruit_view(tr["fruits"]))):
+            if view[0] is None:
+                print(f"[ข้าม] {name} หามุมที่ไม่ถูกบังไม่ได้", flush=True); continue
+            camera(*view, 85, 13.0); shoot(f"tree{seed}_{name}")
+    camera((0, -0.01, 9.0), (0, 0, 0), 50); shoot(f"tree{seed}_5_top")
     if n == 0:
         bpy.ops.wm.save_as_mainfile(filepath=str(args.out / f"tree{seed}.blend"), compress=True)
     for ob in obs:

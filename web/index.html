@@ -551,6 +551,13 @@
       line-height: 1.55;
     }
 
+    .hint-box {
+      margin: 0 0 12px;
+      padding: 11px 14px;
+      border-radius: 12px;
+      background: var(--warn-soft);
+      font-size: 0.92rem;
+    }
     .calc-box {
       background: var(--green-soft);
       border: 1px solid var(--green-border);
@@ -987,12 +994,15 @@
               <p data-i18n="unsureTip" style="margin:0 0 10px; font-size:0.88rem;"></p>
               <button type="button" class="btn-outline" id="unsureRetake" data-i18n="unsureRetake"></button>
             </div>
+            <p id="photoHint" role="status" class="hint-box" style="display:none;"></p>
             <span id="resBadge" class="badge"></span>
             <h2 id="resTitle" class="result-title"></h2>
             <div class="conf-row" id="confRow">
               <span id="resConfText"></span>
             </div>
             <div class="conf-bar" id="confBarWrap"><div id="resConfBar" class="conf-fill"></div></div>
+
+            <p id="similarHint" class="hint-box" data-i18n="similarHint" style="display:none;"></p>
 
             <div class="info-grid">
               <div class="info-block">
@@ -1060,7 +1070,7 @@
         <div>
           <span class="hero-tag" data-i18n="histTag">บันทึกในเครื่องอัตโนมัติ</span>
           <h1 data-i18n="histTitle">ประวัติการตรวจย้อนหลัง</h1>
-          <p data-i18n="histDesc">เปิดดูอาการและสูตรผสมยาที่เคยตรวจไว้ได้ทุกเมื่อ</p>
+          <p data-i18n="histDesc">เปิดดูผลตรวจและวิธีดูแลที่เคยตรวจไว้ได้ทุกเมื่อ</p>
         </div>
         <button type="button" class="btn-outline" id="clearHistoryBtn" data-i18n="clearHist">ล้างประวัติทั้งหมด</button>
       </div>
@@ -1075,7 +1085,7 @@
         pageTitle: "NACARE — คัดกรองโรคน้อยหน่า",
         statusReady: "ระบบ AI ตรวจโรคน้อยหน่าพร้อมใช้งาน · โมเดล 8 คลาส",
         statusAnalyzing: "กำลังวิเคราะห์ภาพด้วยโมเดล AI...",
-        statusOffline: "เชื่อมต่อเซิร์ฟเวอร์ AI ไม่ได้ — แสดงผลตัวอย่างแทน",
+        statusOffline: "เชื่อมต่อเซิร์ฟเวอร์ AI ไม่ได้ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่",
         brandSub: "ผู้ช่วยตรวจโรคน้อยหน่า",
         tabScan: "ตรวจโรค",
         tabDiseases: "คลังความรู้ 6 โรค",
@@ -1106,6 +1116,9 @@
         unsureTitle: "AI ไม่แน่ใจ อาจเป็นอย่างใดอย่างหนึ่งนี้",
         unsureTip: "ลองถ่ายใหม่ให้ใกล้และชัดขึ้น เห็นรอยผิดปกติเต็มภาพ และอย่าเพิ่งพ่นยาจากผลนี้",
         unsureRetake: "ถ่ายใหม่",
+        photoDark: "ภาพมืดเกินไป ผลอาจคลาดเคลื่อน ลองถ่ายใหม่ในที่สว่าง",
+        photoBlurry: "ภาพเบลอเกินไป ผลอาจคลาดเคลื่อน ลองถือกล้องนิ่งๆ แตะโฟกัสที่แผล แล้วถ่ายใหม่",
+        similarHint: "แอนแทรคโนส แคงเคอร์ และจุดบนผล มีแผลคล้ายกันและ AI สับสนได้ ลองถ่ายแผลใกล้ๆ อีกภาพเพื่อเทียบผล",
         heatShow: "ดูจุดที่ AI มอง",
         heatHide: "กลับไปดูรูปเดิม",
         heatNote: "สีแดงคือจุดที่มีผลต่อคำตอบของ AI มากที่สุด ไม่ใช่ตำแหน่งแผลที่ยืนยันแล้ว",
@@ -1130,13 +1143,13 @@
         filterFruit: "ดูที่ผล",
         filterLeaf: "ดูที่ใบ",
         filterHealthy: "น้อยหน่าปกติ",
-        cardAction: "ดูวิธีดูแลและคำนวณยา →",
+        cardAction: "ดูวิธีดูแล",
         seasonTag: "เฝ้าระวังล่วงหน้า",
         seasonTitle: "ความเสี่ยงโรคน้อยหน่าในแต่ละฤดู",
         seasonDesc: "รู้ทันโรคที่ระบาดบ่อยในแต่ละช่วงของปีเพื่อเตรียมป้องกันได้ตรงจุด",
         histTag: "บันทึกในเครื่องอัตโนมัติ",
         histTitle: "ประวัติการตรวจย้อนหลัง",
-        histDesc: "เปิดดูอาการและสูตรผสมยาที่เคยตรวจไว้ได้ทุกเมื่อ",
+        histDesc: "เปิดดูผลตรวจและวิธีดูแลที่เคยตรวจไว้ได้ทุกเมื่อ",
         clearHist: "ล้างประวัติทั้งหมด",
         histEmpty: 'ยังไม่มีประวัติการตรวจ — ลองกดตรวจภาพตัวอย่างในแท็บ "ตรวจโรค" ได้เลยครับ',
         goScan: "ไปหน้าตรวจโรค",
@@ -1181,6 +1194,9 @@
         unsureTitle: "The AI is not sure. It could be one of these",
         unsureTip: "Retake the photo closer and sharper, with the damage filling the frame. Do not spray based on this result yet.",
         unsureRetake: "Retake photo",
+        photoDark: "This photo is too dark, so the result may be wrong. Retake it in brighter light.",
+        photoBlurry: "This photo is too blurry, so the result may be wrong. Hold the phone still, tap to focus on the damage, and retake it.",
+        similarHint: "Anthracnose, canker and fruit spot look alike and the AI can mix them up. Take another close-up of the damage to compare.",
         heatShow: "See where the AI looked",
         heatHide: "Back to the photo",
         heatNote: "Red marks what influenced the AI's answer most. It is not a confirmed lesion location.",
@@ -1205,7 +1221,7 @@
         filterFruit: "Fruit",
         filterLeaf: "Leaves",
         filterHealthy: "Healthy",
-        cardAction: "View care guide →",
+        cardAction: "View care guide",
         seasonTag: "Seasonal Watch",
         seasonTitle: "Seasonal Disease Risks",
         seasonDesc: "Stay ahead of common outbreaks each season with targeted prevention.",
@@ -1437,6 +1453,8 @@
     let currentExtraNote = undefined;
     let currentGemini = false;
     let currentTop = null; // top guesses, set only when the AI was not sure
+    let currentPhotoIssue = null; // null | "dark" | "blurry"
+    const SIMILAR_FRUIT = ["Anthracnose", "Blank Canker", "Leaf spot on fruit"];
     let currentFeedback = null; // null | true | false
     let currentPartFilter = "all";
     let statusState = "ready"; // "ready" | "analyzing" | "offline"
@@ -1453,6 +1471,10 @@
     // Never print a rounded-up "100%"
     function formatConf(conf) {
       return conf > 99 ? t().over99 : `${conf}%`;
+    }
+
+    function photoIssueText(issue) {
+      return issue === "dark" ? t().photoDark : issue === "blurry" ? t().photoBlurry : "";
     }
 
     function getDiseaseText(key) {
@@ -1628,12 +1650,13 @@
         statusState = "ready";
         statusBanner.textContent = t().statusReady;
         if (!data.is_custard_apple || !data.disease_id || !DISEASES[data.disease_id]) {
-          showScanError(data.note || t().notCustardApple);
+          showScanError(photoIssueText(data.photo_issue) || data.note || t().notCustardApple);
           return;
         }
         showResult(data.disease_id, previewUrl, data.confidence_pct, data.note, {
           heatmap: data.heatmap,
           gemini: data.source === "gemini_fallback",
+          photoIssue: data.photo_issue,
           top: data.low_confidence && data.source === "local_model" ? data.top_predictions : null,
         });
       } catch (err) {
@@ -1707,6 +1730,12 @@
         return li;
       }));
 
+      const photoHint = document.getElementById("photoHint");
+      photoHint.textContent = photoIssueText(currentPhotoIssue);
+      photoHint.style.display = currentPhotoIssue ? "block" : "none";
+      const wasScanned = hasConf || currentGemini;
+      document.getElementById("similarHint").style.display = wasScanned && SIMILAR_FRUIT.includes(currentKey) ? "block" : "none";
+
       const confBar = document.getElementById("resConfBar");
       const targetWidth = `${Math.min(100, conf)}%`;
       if (animateBar) {
@@ -1756,6 +1785,7 @@
       currentExtraNote = extraNote;
       currentGemini = Boolean(opts.gemini);
       currentTop = opts.top || null;
+      currentPhotoIssue = opts.photoIssue || null;
       currentFeedback = null;
       const dt = getDiseaseText(key);
       const conf = typeof customConf === "number" ? Math.round(customConf * 10) / 10 : null;

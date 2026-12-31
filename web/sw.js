@@ -1,4 +1,4 @@
-const CACHE = "nacare-v4";
+const CACHE = "nacare-v5";
 const PRECACHE = [
   "/web/",
   "/web/index.html",

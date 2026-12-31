@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
-from PIL import Image
+from PIL import Image, ImageFilter
 
 BACKEND_DIR = Path(__file__).resolve().parent
 if str(BACKEND_DIR) not in sys.path:
@@ -370,3 +370,39 @@ def test_no_dose_reaches_users(monkeypatch):
             for q in ("ถัง 200 ลิตรใช้เท่าไหร่", "ใกล้เก็บลูกแล้ว", "how much?", "ทำยังไงดี"):
                 shown.append(main.answer_farmer_question(q, d, lang))
     assert not [m.group() for t in shown if (m := main.DOSE_RE.search(t))]
+
+
+def _jpeg(img):
+    buf = io.BytesIO()
+    img.save(buf, "JPEG", quality=95)
+    return buf.getvalue()
+
+
+def test_photo_issue_flags_only_bad_photos():
+    img = Image.open(MEALY).convert("RGB")
+    small = img.resize((256, 256))
+    assert main.photo_issue(img) is None
+    assert main.photo_issue(small.filter(ImageFilter.GaussianBlur(3))) == "blurry"
+    assert main.photo_issue(small.point(lambda v: int(v * 0.15))) == "dark"
+    assert main.photo_issue(Image.new("RGB", (1, 1000), "white")) is None
+
+
+def test_predict_reports_photo_issue(monkeypatch):
+    monkeypatch.setattr(main, "gemini_verify_image", lambda _b, _l="th": None)
+    dark = _jpeg(Image.open(MEALY).convert("RGB").point(lambda v: int(v * 0.15)))
+    assert client.post("/api/predict", files={"file": ("d.jpg", dark, "image/jpeg")}).json()["photo_issue"] == "dark"
+    assert client.post("/api/predict", files={"file": ("m.jpg", MEALY.read_bytes(), "image/jpeg")}).json()["photo_issue"] is None
+
+
+@pytest.mark.parametrize("change, expected, unexpected", [
+    ({"photo_issue": "blurry"}, "ภาพเบลอเกินไป", "มีแผลคล้ายกัน"),
+    ({"disease_id": "Blank Canker"}, "มีแผลคล้ายกัน", "ภาพเบลอ"),
+    ({}, "เพลี้ยแป้ง", "มีแผลคล้ายกัน"),
+    ({"photo_issue": "dark", "is_custard_apple": False}, "ภาพมืดเกินไป", "ไม่ใช่ใบหรือผลน้อยหน่า"),
+])
+def test_line_photo_and_similar_disease_hints(monkeypatch, change, expected, unexpected):
+    real = main.predict_local
+    monkeypatch.setattr(main, "predict_local", lambda b, lang="th": {**real(b, lang), **change})
+    monkeypatch.setattr(main, "gemini_verify_image", lambda _b, _l="th": None)
+    reply = _line_reply(monkeypatch, {"type": "image", "id": "1"})
+    assert expected in reply and unexpected not in reply

@@ -44,6 +44,14 @@ def test_health():
     assert len(data["classes"]) == 8
 
 
+def test_web_page_is_revalidated():
+    for path in ("/web/", "/web/index.html", "/web/sw.js"):
+        res = client.get(path)
+        assert res.headers["cache-control"] == "no-cache"
+    again = client.get("/web/", headers={"If-None-Match": client.get("/web/").headers["etag"]})
+    assert again.status_code == 304 and again.headers["cache-control"] == "no-cache"
+
+
 def test_diseases_and_seasons():
     res = client.get("/api/diseases")
     assert res.status_code == 200

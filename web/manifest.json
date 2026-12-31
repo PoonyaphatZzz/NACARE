@@ -1,7 +1,7 @@
 {
   "name": "NACARE — Custard Apple Disease Screening",
   "short_name": "NACARE",
-  "description": "AI custard apple disease screening, spray mixing calculator, and orchard care guide for farmers (TH/EN).",
+  "description": "AI custard apple disease screening and orchard care guide for farmers (TH/EN).",
   "start_url": "/web/",
   "scope": "/web/",
   "display": "standalone",

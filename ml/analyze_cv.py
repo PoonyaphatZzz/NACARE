@@ -30,4 +30,6 @@ if __name__ == "__main__":
         print(f"\n{Path(f).stem} ({n} fold)  acc {np.mean(o['fold_acc']):.4f} SD {np.std(o['fold_acc'], ddof=1) if n > 1 else 0:.4f}  F1 {o['f1']:.3f}")
         print(f"  recall 6 โรค {np.mean(o['fold_sick']):.4f}  ราย fold {np.round(o['fold_sick'], 3)}  ชนะฐาน {sum(a > b for a, b in zip(o['fold_sick'], base['fold_sick']))}/{n}")
         print(f"  หลุด {o['leak']:.3f}  น้อยหน่าที่แสดงผล {o['shown']:.3f} (ถูก {o['acc_shown']:.3f})  หลุดเมื่อแสดงผล 90% {o['leak@90']:.3f}")
+        d = np.load(f); z = [(d[f"{i}/neg2/p"], d[f"{i}/neg2/sim"]) for i in range(n) if f"{i}/neg2/p" in d]
+        if z: q, t = map(np.concatenate, zip(*z)); print(f"  พืชอื่นในสวนชุดใหม่ ({len(q)}) หลุด {((t >= .52) & (q.max(1) >= .65) & (q.argmax(1) != 8)).mean():.3f}")
         print("  " + "  ".join(f"{c} {r:.3f}" for c, r in zip(names, o["recall"]))); print(o["cm"])

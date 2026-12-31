@@ -19,7 +19,8 @@ ROOT = Path(__file__).resolve().parent.parent
 NEW = ROOT / "Dataset_New"
 NEG_SOURCES = ["Zenodo_FieldVitis", "Zenodo_GuavaPsyllid", "Mendeley_SoursopBD", "Mendeley_Soil", "Kaggle_IntelScenes"]
 NEG, EPOCHS, BATCH, BLOCKS, GAP, DUP = 8, 10, 32, 20, 3, 0.90
-ARMS = {"base8": {"k": 8}, "neg9": {}, "neg9aug": {"strong": True}, "res320": {"size": 320}, "effb0": {"arch": "efficientnet_b0"}, "bgswap": {"bg": True}}
+ARMS = {"base8": {"k": 8}, "neg9": {}, "neg9aug": {"strong": True}, "res320": {"size": 320}, "effb0": {"arch": "efficientnet_b0"}, "bgswap": {"bg": True},
+        "data2": {"new2": True}, "data2_res320": {"new2": True, "size": 320}, "data2_bgswap": {"new2": True, "bg": True}, "data2_effb0": {"new2": True, "arch": "efficientnet_b0"}}
 EXT = {".jpg", ".jpeg", ".png", ".webp"}
 dev = "cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu"
 MEAN = torch.tensor([.485, .456, .406], device=dev).view(1, 3, 1, 1)
@@ -118,6 +119,12 @@ def train_mask(y, fold, pos, T, f):
     return tr
 
 
+def new2(role):
+    """ภาพจาก Dataset_New2 ที่คัดด้วยตาแล้ว (ml/new2_use.csv): (ไฟล์, fold ที่ต้องกันไว้)"""
+    rows = [l.split(",") for l in (ROOT / "ml/new2_use.csv").read_text().splitlines()[1:]]
+    rows = [x for x in rows if x[1] == role]; return [ROOT / "Dataset_New2" / x[0] for x in rows], np.array([int(x[2]) for x in rows])
+
+
 def load_masks(fs):
     """ml/.masks/<คลาส>/<ชื่อไฟล์>.png จาก ml/foreground_mask.swift; ภาพที่ไม่มี mask ได้ mask ว่าง"""
     def one(p):
@@ -127,13 +134,14 @@ def load_masks(fs):
 
 
 def setup(arm):
-    cfg = dict(ARMS[arm]); size = cfg.get("size", 224); bg = cfg.pop("bg", False); side = size * 256 // 224
+    cfg = dict(ARMS[arm]); size = cfg.get("size", 224); bg = cfg.pop("bg", False); cfg["new2"] = cfg.get("new2", False); side = size * 256 // 224
     return cfg, size, side, bg
 
 
 def cv(arm, seed=42):
-    cfg, size, side, bg = setup(arm); out = ROOT / f"ml/results/cv_{arm}_s{seed}.npz"
+    cfg, size, side, bg = setup(arm); extra = cfg.pop("new2"); out = ROOT / f"ml/results/cv_{arm}_s{seed}.npz"
     classes, fs, X, y, fold, pos, N, src = dataset(side); T = thumbs(X if side == 256 else load(fs)); M = load_masks(fs) if bg else None
+    (nf, nfold), (lf, _) = new2("neg"), new2("leaf"); N2, L2 = load(nf, side), load(lf, side)
     ext = {"kolhar_healthy": load(images(NEW / "Figshare_Kolhar_2025/Healthy_Leaves"), side), "soursop_fruit": load(images(NEW / "Roboflow_Soursop/Not_Custard_Apple"), side)}
     res = dict(np.load(out)) if out.exists() else {"classes": classes, "files": [f"{p.parent.name}/{p.name}" for p in fs], "y": y, "fold": fold, "src": src, "neg_sources": NEG_SOURCES}
     for f in range(5):
@@ -141,9 +149,11 @@ def cv(arm, seed=42):
         t = time.time(); tr = train_mask(y, fold, pos, T, f); te = fold == f; nt = src != f; k = cfg.get("k", 9)
         assert not (tr & te).any() and tr.sum() > 1500 and len(set(y[tr])) == 8
         Xa, ya = (X[tr], y[tr]) if k == 8 else (torch.cat([X[tr], N[nt]]), np.r_[y[tr], np.full(nt.sum(), NEG)])
-        m = train(Xa, ya, **cfg, seed=seed, bg=(torch.cat([M[tr], torch.zeros(nt.sum(), 1, 256, 256, dtype=torch.uint8)]), N[nt]) if bg else None)
+        if extra: Xa, ya = torch.cat([Xa, N2[nfold != f], L2]), np.r_[ya, np.full((nfold != f).sum(), NEG), np.full(len(L2), 4)]  # 4 = Healthy_Leaves
+        m = train(Xa, ya, **cfg, seed=seed, bg=(torch.cat([M[tr], torch.zeros(len(ya) - tr.sum(), 1, 256, 256, dtype=torch.uint8)]), N[nt]) if bg else None)
         C = centroids(predict(m, X[tr], size)[1], y[tr])
-        for name, S in {"test": X[te], "neg": N[~nt], **ext}.items():
+        for name, S in {"test": X[te], "neg": N[~nt], "neg2": N2[nfold == f], **ext}.items():
+            if not len(S): continue
             p, e = predict(m, S, size); res[f"{f}/{name}/p"] = p; res[f"{f}/{name}/sim"] = (e @ C.T).max(1)
         (ROOT / "ml/.models").mkdir(exist_ok=True); torch.save({"state_dict": m.state_dict(), "centroids": C}, ROOT / f"ml/.models/{arm}_s{seed}_f{f}.pt")
         tmp = out.with_suffix(".tmp.npz"); np.savez_compressed(tmp, **res); os.replace(tmp, out)  # Colab หลุดกลางการเขียนแล้วไฟล์เดิมไม่พัง
@@ -152,9 +162,11 @@ def cv(arm, seed=42):
 
 def final(arm):
     sys.path.insert(0, str(Path(__file__).parent)); from export_onnx import NacareOnnxWrapper
-    cfg, size, side, bg = setup(arm); classes, fs, X, y, _, _, N, _ = dataset(side); names = classes + ["Not_Custard_Apple"]
+    cfg, size, side, bg = setup(arm); extra = cfg.pop("new2"); classes, fs, X, y, _, _, N, _ = dataset(side); names = classes + ["Not_Custard_Apple"]
     W = ROOT / f"ml/weights_{arm}"; W.mkdir(exist_ok=True)
-    m = train(torch.cat([X, N]), np.r_[y, np.full(len(N), NEG)], **cfg, bg=(torch.cat([load_masks(fs), torch.zeros(len(N), 1, 256, 256, dtype=torch.uint8)]), N) if bg else None)
+    Xa, ya = torch.cat([X, N]), np.r_[y, np.full(len(N), NEG)]
+    if extra: N2, L2 = load(new2("neg")[0], side), load(new2("leaf")[0], side); Xa, ya = torch.cat([Xa, N2, L2]), np.r_[ya, np.full(len(N2), NEG), np.full(len(L2), 4)]
+    m = train(Xa, ya, **cfg, bg=(torch.cat([load_masks(fs), torch.zeros(len(ya) - len(y), 1, 256, 256, dtype=torch.uint8)]), N) if bg else None)
     C = centroids(predict(m, X, size)[1], y); m.cpu()
     torch.save({"arch": cfg.get("arch", "mobilenet_v3_large"), "image_size": size, "classes": names, "state_dict": m.state_dict()}, W / "nacare_cls.pt")
     torch.onnx.export(NacareOnnxWrapper(m).eval(), torch.randn(1, 3, size, size), str(W / "nacare_cls.onnx"), input_names=["image"], output_names=["logits", "embedding"], dynamic_axes={"image": {0: "batch"}}, opset_version=17, dynamo=False)

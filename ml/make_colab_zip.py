@@ -19,7 +19,8 @@ def shrink(p):
 
 
 dirs = [d for d in (E.ROOT / "Dataset_Clean").iterdir() if d.is_dir()] + [E.NEW / s / "Not_Custard_Apple" for s in E.NEG_SOURCES + ["Roboflow_Soursop"]] + [E.NEW / "Figshare_Kolhar_2025/Healthy_Leaves"]
-files = [p for d in dirs for p in E.images(d)]
+files = [p for d in dirs for p in E.images(d)] + [p for role in ("neg", "leaf", "lock_neg", "lock_custard") for p in E.new2(role)[0]]
+assert len(files) == len(set(files))
 with zipfile.ZipFile(OUT, "w", zipfile.ZIP_STORED) as z, ThreadPoolExecutor(4) as ex:
     for i in range(0, len(files), 200):
         for p, b in ex.map(shrink, files[i:i + 200]): z.writestr(str(p.relative_to(E.ROOT)), b)

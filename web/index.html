@@ -525,19 +525,50 @@
       margin-top: 4px;
       font-variant-numeric: tabular-nums;
     }
-    .conf-bar {
-      height: 8px;
-      background: var(--surface-muted);
-      border-radius: 999px;
-      overflow: hidden;
-      margin: 6px 0 16px;
+    .level-box {
+      margin: 10px 0 14px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: var(--warn-soft);
+      color: var(--warn);
     }
-    .conf-fill {
-      height: 100%;
-      background: linear-gradient(90deg, var(--green-mid), var(--green));
-      border-radius: 999px;
-      transition: width 550ms cubic-bezier(0.22, 1, 0.36, 1);
+    .level-box.high { background: var(--ok-soft); color: #14532D; }
+    .level-box.low { background: var(--danger-soft); color: var(--danger); }
+    .level-box strong { font-size: 1.06rem; }
+    .level-box p { margin: 2px 0 0; font-size: 0.92rem; color: var(--text); }
+    .level-dots { display: flex; gap: 5px; margin: 7px 0 5px; }
+    .level-dots i { width: 13px; height: 13px; border-radius: 50%; border: 2px solid currentColor; }
+    .level-dots i.on { background: currentColor; }
+    .reveal .level-dots i.on { animation: dotIn 0.35s var(--spring) backwards; animation-delay: calc(var(--i) * 50ms); }
+    @keyframes dotIn { from { transform: scale(0); } }
+    .trust-link {
+      display: inline-flex;
+      align-items: center;
+      min-height: 40px;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: var(--green-mid);
+      font: inherit;
+      font-size: 0.9rem;
+      font-weight: 600;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      cursor: pointer;
     }
+
+    /* "How far to trust this AI" page: one block per language */
+    html[lang="en"] [data-only="th"], html[lang="th"] [data-only="en"] { display: none; }
+    .trust h2 { margin: 0 0 6px; font-size: 1.15rem; color: var(--green); line-height: 1.4; }
+    .trust p { margin: 0 0 10px; }
+    .trust ul { margin: 0; padding-left: 20px; }
+    .trust li { margin-bottom: 8px; }
+    .trust li:last-child, .trust p:last-child { margin-bottom: 0; }
+    .trust table { width: 100%; border-collapse: collapse; margin-bottom: 10px; }
+    .trust th, .trust td { padding: 9px 10px 9px 0; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+    .trust th { font-size: 0.85rem; color: var(--text-muted); font-weight: 600; }
+    .rate { display: grid; grid-template-columns: 150px minmax(0, 1fr) 104px; gap: 12px; align-items: center; margin-bottom: 9px; font-size: 0.94rem; }
+    .rate i { height: 10px; border-radius: 99px; background: linear-gradient(90deg, var(--green-mid) var(--v), var(--surface-muted) 0); }
 
     .info-grid {
       display: grid;
@@ -928,6 +959,8 @@
       .disease-grid {
         grid-template-columns: 1fr;
       }
+      .rate { grid-template-columns: minmax(0, 1fr) auto; gap: 3px 12px; margin-bottom: 12px; }
+      .rate i { grid-row: 2; grid-column: 1 / -1; }
       .toast { bottom: calc(82px + env(safe-area-inset-bottom, 0px)); }
       .history-item {
         flex-direction: column;
@@ -1046,6 +1079,8 @@
         <p id="scanError" role="alert" style="display:none; margin:12px 0 0; padding:10px 13px; border-radius:10px; background:var(--danger-soft); color:var(--danger); font-size:0.88rem; font-weight:600;"></p>
       </div>
 
+      <button type="button" class="trust-link" data-trust data-i18n="trustOpen">AI นี้เชื่อได้แค่ไหน ดูผลทดสอบจริง</button>
+
       <div id="resultCard" class="card result-card" style="display:none;">
         <div class="result-grid">
           <div class="result-media">
@@ -1076,10 +1111,15 @@
             <p id="photoHint" role="status" class="hint-box" style="display:none;"></p>
             <span id="resBadge" class="badge"></span>
             <h2 id="resTitle" class="result-title"></h2>
+            <div id="levelBox" class="level-box" style="display:none;">
+              <strong id="levelTitle"></strong>
+              <div class="level-dots" id="levelDots" aria-hidden="true"></div>
+              <p id="levelText"></p>
+            </div>
             <div class="conf-row" id="confRow">
               <span id="resConfText"></span>
             </div>
-            <div class="conf-bar" id="confBarWrap"><div id="resConfBar" class="conf-fill"></div></div>
+            <button type="button" class="trust-link" data-trust data-i18n="trustWhy">ตัวเลขนี้มาจากไหน</button>
 
             <p id="similarHint" class="hint-box" data-i18n="similarHint" style="display:none;"></p>
 
@@ -1117,6 +1157,109 @@
             <span data-i18n="linePrefix">หรือส่งรูปตรวจทาง LINE:</span> <a href="https://line.me/R/ti/p/@528anfcd" target="_blank" rel="noopener" style="color:var(--green-mid); font-weight:600;" data-i18n="lineLink">เพิ่มเพื่อน LINE NaCare (@528anfcd)</a>
           </p>
         </div>
+      </div>
+    </section>
+
+    <!-- Opened from links on the scan page, not from the tab bar -->
+    <section id="tab-trust" class="panel trust">
+      <button type="button" class="trust-link" id="trustBack" data-i18n="trustBack">กลับไปหน้าตรวจ</button>
+      <div data-only="th">
+        <div class="hero">
+          <h1>AI นี้เชื่อได้แค่ไหน</h1>
+          <p>AI ช่วยคัดกรองเบื้องต้นและตอบผิดได้ หน้านี้คือผลทดสอบจริง ทั้งส่วนที่ทำได้ดีและส่วนที่ยังพลาด</p>
+        </div>
+        <div class="card">
+          <h2>โดยรวมตอบถูกราว 8 ใน 10 ภาพ</h2>
+          <p>เราใช้ภาพ 3,205 ภาพ แบ่งเป็น 5 ส่วน ผลัดกันเก็บไว้ทดสอบทีละส่วนโดยไม่ให้ AI เห็นตอนเรียน แล้วทำซ้ำ 4 รอบ ได้ความแม่น 82–84%</p>
+          <p class="muted">ภาพจำนวนมากถ่ายต่อเนื่องจากต้นเดียวกัน ในสวนจริงจึงอาจถูกน้อยกว่านี้</p>
+        </div>
+        <div class="card">
+          <h2>คำแนะนำในผลตรวจมาจากไหน</h2>
+          <p>คะแนนที่ AI ให้ตัวเองมักสูงเกินจริง เราจึงดูว่าตอนทดสอบ คำตอบแต่ละระดับถูกจริงบ่อยแค่ไหน แล้วเปลี่ยนเป็นคำแนะนำ</p>
+          <table>
+            <tr><th>ที่เห็นในผลตรวจ</th><th>คะแนนของ AI</th><th>ถูกจริงตอนทดสอบ</th></tr>
+            <tr><td><strong>AI มั่นใจ</strong></td><td>มากกว่า 99%</td><td>ราว 9 ใน 10</td></tr>
+            <tr><td><strong>ค่อนข้างมั่นใจ</strong></td><td>90–99%</td><td>ราว 7 ใน 10</td></tr>
+            <tr><td><strong>ควรถ่ายซ้ำ</strong></td><td>65–90%</td><td>ไม่ถึงครึ่ง</td></tr>
+            <tr><td><strong>AI ไม่แน่ใจ</strong></td><td>ต่ำกว่า 65%</td><td>ราว 4 ใน 10</td></tr>
+          </table>
+          <p class="muted">"จุดบนผล" และ "ผลปกติ" พลาดบ่อยกว่าโรคอื่น ถ้าคะแนนไม่เกิน 99% เราจะแนะนำให้ถ่ายซ้ำเสมอ และ "จุดบนผล" จะไม่ขึ้นระดับสูงสุด</p>
+        </div>
+        <div class="card">
+          <h2>โรคไหน AI แยกได้ดี โรคไหนยังพลาด</h2>
+          <p>จากภาพที่เป็นโรคนั้นจริง AI ตอบถูกกี่ภาพ</p>
+          <div class="rate"><span>ใบจุด</span><i style="--v:97.5%"></i><span>เกิน 9 ใน 10</span></div>
+          <div class="rate"><span>ผลเน่าดิพโพลเดีย</span><i style="--v:96.6%"></i><span>เกิน 9 ใน 10</span></div>
+          <div class="rate"><span>เพลี้ยแป้ง</span><i style="--v:79.6%"></i><span>ราว 8 ใน 10</span></div>
+          <div class="rate"><span>แอนแทรคโนส</span><i style="--v:75.1%"></i><span>ราว 7 ใน 10</span></div>
+          <div class="rate"><span>แคงเคอร์</span><i style="--v:68.6%"></i><span>ราว 7 ใน 10</span></div>
+          <div class="rate"><span>จุดบนผล</span><i style="--v:68.0%"></i><span>ราว 7 ใน 10</span></div>
+          <p class="muted">แอนแทรคโนส แคงเคอร์ และจุดบนผล มีแผลคล้ายกัน ราว 6 ใน 10 ครั้งที่พลาดในกลุ่มนี้คือ AI ตอบสลับกันเอง ส่วนใบปกติยังบอกไม่ได้ว่าแม่นแค่ไหนในสวน เพราะภาพทดสอบเป็นใบเดี่ยววางบนพื้นสีอ่อน</p>
+        </div>
+        <div class="card">
+          <h2>ข้อจำกัดที่ควรรู้</h2>
+          <ul>
+            <li><strong>ใช้กับน้อยหน่าเท่านั้น</strong> เราลองให้ดูภาพส้ม 34 ภาพ มี 22 ภาพที่ AI ยังตอบเหมือนเป็นน้อยหน่า</li>
+            <li><strong>ภาพที่เห็นผลชัดใช้ได้ดีกว่าภาพใบหรือทั้งต้น</strong> AI บอกผิดว่าไม่ใช่น้อยหน่า 2 จาก 57 ภาพที่เห็นผลชัด แต่ผิดถึง 39 จาก 191 ภาพใบหรือทั้งต้น</li>
+            <li>เมื่อ AI ไม่แน่ใจ ระบบจะให้ Gemini ช่วยดูซ้ำ ส่วนนี้เรายังไม่ได้วัดว่าถูกบ่อยแค่ไหน</li>
+            <li>ชื่อโรคของภาพที่ใช้สอนและทดสอบ ยังไม่ได้ให้ผู้เชี่ยวชาญตรวจซ้ำทุกภาพ</li>
+            <li>ตัวเลขความแม่นมาจากโมเดลที่สอนด้วยวิธีเดียวกับในแอป ไม่ใช่ตัวในแอปโดยตรง จึงเป็นค่าประมาณ</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h2>วิธีที่ลองแล้วแต่ไม่ใช้</h2>
+          <p>เราลองให้โมเดล 3 ตัวช่วยกันตอบ ภาพส้มที่หลุดลดจาก 22 เหลือ 4 ภาพ แต่ใบและต้นน้อยหน่าถูกปัดทิ้งเพิ่มจาก 39 เป็น 103 จาก 191 ภาพ ไม่ผ่านเกณฑ์ที่ตั้งไว้ก่อนทดสอบ จึงไม่นำมาใช้</p>
+        </div>
+        <p class="hint-box"><strong>อย่าพ่นยาจากผลของ AI อย่างเดียว</strong> เทียบกับอาการจริง และถามเจ้าหน้าที่เกษตรใกล้บ้านก่อน</p>
+      </div>
+      <div data-only="en">
+        <div class="hero">
+          <h1>How far can you trust this AI?</h1>
+          <p>The AI is a first screening and can be wrong. These are real test results, both what it does well and where it still fails.</p>
+        </div>
+        <div class="card">
+          <h2>Overall, about 8 in 10 photos are right</h2>
+          <p>We split 3,205 photos into 5 parts, held each part back for testing so the AI never saw it while learning, and repeated this 4 times. Accuracy was 82–84%.</p>
+          <p class="muted">Many photos were taken in a row from the same tree, so results in a real orchard may be lower.</p>
+        </div>
+        <div class="card">
+          <h2>Where the advice in your result comes from</h2>
+          <p>The AI tends to score itself too high. We checked how often each level of answer was really right in testing and turned that into advice.</p>
+          <table>
+            <tr><th>What you see</th><th>AI score</th><th>Right in testing</th></tr>
+            <tr><td><strong>AI is confident</strong></td><td>over 99%</td><td>about 9 in 10</td></tr>
+            <tr><td><strong>Fairly confident</strong></td><td>90–99%</td><td>about 7 in 10</td></tr>
+            <tr><td><strong>Retake advised</strong></td><td>65–90%</td><td>less than half</td></tr>
+            <tr><td><strong>AI is not sure</strong></td><td>under 65%</td><td>about 4 in 10</td></tr>
+          </table>
+          <p class="muted">Fruit spot and healthy fruit are wrong more often. At a score of 99% or less we always advise a retake, and fruit spot never gets the top level.</p>
+        </div>
+        <div class="card">
+          <h2>What it tells apart well, and what it misses</h2>
+          <p>Of the photos that really show each disease, how many the AI got right</p>
+          <div class="rate"><span>Leaf spot on leaves</span><i style="--v:97.5%"></i><span>over 9 in 10</span></div>
+          <div class="rate"><span>Diplodia rot</span><i style="--v:96.6%"></i><span>over 9 in 10</span></div>
+          <div class="rate"><span>Mealybug</span><i style="--v:79.6%"></i><span>about 8 in 10</span></div>
+          <div class="rate"><span>Anthracnose</span><i style="--v:75.1%"></i><span>about 7 in 10</span></div>
+          <div class="rate"><span>Black canker</span><i style="--v:68.6%"></i><span>about 7 in 10</span></div>
+          <div class="rate"><span>Fruit spot</span><i style="--v:68.0%"></i><span>about 7 in 10</span></div>
+          <p class="muted">Anthracnose, canker and fruit spot look alike. About 6 in 10 mistakes in this group are the AI swapping one for another. We cannot yet say how well it recognizes healthy leaves in an orchard, because the test photos are single leaves on a pale surface.</p>
+        </div>
+        <div class="card">
+          <h2>Limits to know about</h2>
+          <ul>
+            <li><strong>Custard apple only.</strong> We showed it 34 photos of oranges, and it still answered 22 of them as if they were custard apple.</li>
+            <li><strong>Photos with the fruit clearly visible work better than leaves or whole trees.</strong> It wrongly said “not custard apple” for 2 of 57 clear fruit photos, but for 39 of 191 photos of leaves or whole trees.</li>
+            <li>When the AI is not sure, Gemini takes a second look. We have not measured how often that is right.</li>
+            <li>An expert has not yet rechecked every disease label in the training and test photos.</li>
+            <li>Accuracy figures come from models trained the same way as the one in this app, not from that exact model, so they are estimates.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h2>What we tried and did not use</h2>
+          <p>We tried three models answering together. Orange photos that slipped through fell from 22 to 4, but custard apple leaves and trees turned away rose from 39 to 103 of 191. That missed the limit we set before testing, so we did not use it.</p>
+        </div>
+        <p class="hint-box"><strong>Never spray based on the AI alone.</strong> Compare with the real symptoms and ask a local agriculture officer first.</p>
       </div>
     </section>
 
@@ -1193,10 +1336,18 @@
         fbNo: "ไม่ตรง",
         fbSavedYes: "บันทึกแล้ว (ผลตรวจตรง) — ขอบคุณครับ",
         fbSavedNo: "บันทึกแล้ว (ไม่ตรง) — ขอบคุณครับ",
-        confLabel: "ความมั่นใจของโมเดล:",
+        confLabel: "คะแนนที่ AI ให้ตัวเอง (ไม่ใช่โอกาสที่จะถูก):",
+        levels: {
+          high: ["AI มั่นใจ", "ตอนทดสอบ คำตอบระดับนี้ถูกราว 9 ใน 10 ภาพ"],
+          mid: ["ค่อนข้างมั่นใจ", "ตอนทดสอบ คำตอบระดับนี้ถูกราว 7 ใน 10 ภาพ ลองเทียบกับอาการด้านล่าง"],
+          low: ["ควรถ่ายซ้ำ", "ตอนทดสอบ คำตอบระดับนี้ถูกไม่ถึงครึ่ง ถ่ายใหม่ให้ใกล้และชัดขึ้นก่อนตัดสินใจ"],
+          unsure: ["AI ไม่แน่ใจ", ""],
+          gemini: ["ตรวจซ้ำด้วย Gemini แล้ว", "AI ตัวแรกไม่มั่นใจ จึงให้ Gemini ช่วยดูอีกครั้ง เรายังไม่ได้วัดว่าถูกบ่อยแค่ไหน ลองเทียบกับอาการด้านล่าง"],
+        },
+        trustWhy: "ตัวเลขนี้มาจากไหน",
+        trustOpen: "AI นี้เชื่อได้แค่ไหน ดูผลทดสอบจริง",
+        trustBack: "กลับไปหน้าตรวจ",
         over99: "มากกว่า 99%",
-        geminiChecked: "ตรวจซ้ำด้วย Gemini แล้ว",
-        geminiResult: "ผลจากการตรวจซ้ำด้วย Gemini",
         unsureTitle: "AI ไม่แน่ใจ อาจเป็นอย่างใดอย่างหนึ่งนี้",
         unsureTip: "ลองถ่ายใหม่ให้ใกล้และชัดขึ้น เห็นรอยผิดปกติเต็มภาพ และอย่าเพิ่งพ่นยาจากผลนี้",
         unsureRetake: "ถ่ายใหม่",
@@ -1276,10 +1427,18 @@
         fbNo: "Inaccurate",
         fbSavedYes: "Feedback saved (Accurate) — thank you!",
         fbSavedNo: "Feedback saved (Inaccurate) — thank you!",
-        confLabel: "Model confidence:",
+        confLabel: "The AI's own score (not the chance of being right):",
+        levels: {
+          high: ["AI is confident", "In testing, answers at this level were right about 9 times in 10."],
+          mid: ["Fairly confident", "In testing, answers at this level were right about 7 times in 10. Compare with the symptoms below."],
+          low: ["Retake advised", "In testing, answers at this level were right less than half the time. Take a closer, sharper photo before deciding."],
+          unsure: ["AI is not sure", ""],
+          gemini: ["Double-checked by Gemini", "The first AI was not confident, so Gemini took a second look. We have not measured how often this is right. Compare with the symptoms below."],
+        },
+        trustWhy: "Where does this come from?",
+        trustOpen: "How far can you trust this AI? See real test results",
+        trustBack: "Back to scan",
         over99: "over 99%",
-        geminiChecked: "double-checked by Gemini",
-        geminiResult: "Result from a Gemini re-check",
         unsureTitle: "The AI is not sure. It could be one of these",
         unsureTip: "Retake the photo closer and sharper, with the damage filling the frame. Do not spray based on this result yet.",
         unsureRetake: "Retake photo",
@@ -1544,7 +1703,8 @@
     let currentKey = null;
     let currentConf = undefined;
     let currentExtraNote = undefined;
-    let currentGemini = false;
+    let currentLevel = null; // key of I18N levels; null for guide pages and old history
+    const LEVEL_DOTS = { high: 9, mid: 7, low: 4 };
     let currentTop = null; // top guesses, set only when the AI was not sure
     let currentPhotoIssue = null; // null | "dark" | "blurry"
     const SIMILAR_FRUIT = ["Anthracnose", "Blank Canker", "Leaf spot on fruit"];
@@ -1557,6 +1717,7 @@
     let seasonsReqId = 0;
     let isChatBusy = false;
     let countFrame = 0;
+    let scanScroll = 0;
 
     function t() {
       return I18N[currentLang];
@@ -1683,7 +1844,7 @@
       const current = document.querySelector(".tab-btn.active").dataset.tab;
       document.querySelector("main").style.setProperty("--from", order.indexOf(tabName) < order.indexOf(current) ? "-36px" : "36px");
       document.querySelectorAll(".tab-btn").forEach(b => {
-        b.classList.toggle("active", b.dataset.tab === tabName);
+        b.classList.toggle("active", b.dataset.tab === (tabName === "trust" ? "scan" : tabName));
       });
       movePill(document.querySelector(".tabs"));
       document.querySelectorAll(".panel").forEach(p => {
@@ -1695,6 +1856,17 @@
 
     document.querySelectorAll(".tab-btn").forEach(btn => {
       btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+    });
+    document.querySelectorAll("[data-trust]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        scanScroll = window.scrollY;
+        switchTab("trust");
+      });
+    });
+    // Go back to the same spot, so a result being read is not lost
+    document.getElementById("trustBack").addEventListener("click", () => {
+      switchTab("scan");
+      window.scrollTo({ top: scanScroll, behavior: "instant" });
     });
 
     // Upload & Sample handling
@@ -1791,7 +1963,7 @@
         setTimeout(() => dropzone.classList.remove("done"), 1600);
         showResult(data.disease_id, previewUrl, data.confidence_pct, data.note, {
           heatmap: data.heatmap,
-          gemini: data.source === "gemini_fallback",
+          level: data.confidence_level,
           photoIssue: data.photo_issue,
           top: data.low_confidence && data.source === "local_model" ? data.top_predictions : null,
         });
@@ -1838,7 +2010,7 @@
       });
     });
 
-    function refreshActiveResult(animateBar = false) {
+    function refreshActiveResult(animateScore = false) {
       if (!currentKey) return;
       const d = DISEASES[currentKey];
       const dt = getDiseaseText(currentKey);
@@ -1852,31 +2024,40 @@
       document.getElementById("resTitle").textContent = dt.name;
       const confLine = (shown) => [
         hasConf && `${t().confLabel} ${shown}`,
-        currentGemini && (hasConf ? t().geminiChecked : t().geminiResult),
         currentExtraNote,
       ].filter(Boolean).join(" · ");
       const confText = confLine(formatConf(conf));
       document.getElementById("resConfText").textContent = confText;
       document.getElementById("confRow").style.display = confText ? "" : "none";
-      document.getElementById("confBarWrap").style.display = hasConf ? "" : "none";
+      const [levelTitle, levelText] = t().levels[currentLevel] || [];
+      const levelBox = document.getElementById("levelBox");
+      levelBox.className = `level-box ${currentLevel}`;
+      levelBox.style.display = levelText ? "" : "none";
+      document.getElementById("levelTitle").textContent = levelTitle || "";
+      document.getElementById("levelText").textContent = levelText || "";
+      document.getElementById("levelDots").replaceChildren(...Array.from({ length: LEVEL_DOTS[currentLevel] ? 10 : 0 }, (_, i) => {
+        const dot = document.createElement("i");
+        dot.className = i < LEVEL_DOTS[currentLevel] ? "on" : "";
+        dot.style.setProperty("--i", i);
+        return dot;
+      }));
+      document.querySelector(".result-body [data-trust]").style.display = currentLevel ? "" : "none";
 
       document.getElementById("unsureBox").style.display = currentTop ? "block" : "none";
       document.getElementById("unsureList").replaceChildren(...(currentTop || []).filter(p => DISEASES[p.disease_id]).map(p => {
         const li = document.createElement("li");
-        li.textContent = `${getDiseaseText(p.disease_id).name} ${Math.round(p.confidence_pct)}%`;
+        li.textContent = `${getDiseaseText(p.disease_id).name}`;
         return li;
       }));
 
       const photoHint = document.getElementById("photoHint");
       photoHint.textContent = photoIssueText(currentPhotoIssue);
       photoHint.style.display = currentPhotoIssue ? "block" : "none";
-      const wasScanned = hasConf || currentGemini;
+      const wasScanned = hasConf || currentLevel;
       document.getElementById("similarHint").style.display = wasScanned && SIMILAR_FRUIT.includes(currentKey) ? "block" : "none";
 
-      const confBar = document.getElementById("resConfBar");
-      const targetWidth = `${Math.min(100, conf)}%`;
       cancelAnimationFrame(countFrame);
-      if (animateBar && hasConf && !reducedMotion.matches) {
+      if (animateScore && hasConf && !reducedMotion.matches) {
         const start = performance.now();
         const tick = (now) => {
           const k = Math.min(1, Math.max(0, (now - start) / 700));
@@ -1884,16 +2065,6 @@
           if (k < 1) countFrame = requestAnimationFrame(tick);
         };
         countFrame = requestAnimationFrame(tick);
-      }
-      if (animateBar) {
-        confBar.style.width = "0%";
-        requestAnimationFrame(() => {
-          requestAnimationFrame(() => {
-            confBar.style.width = targetWidth;
-          });
-        });
-      } else {
-        confBar.style.width = targetWidth;
       }
 
       document.getElementById("heatBtn").textContent = heatOn ? t().heatHide : t().heatShow;
@@ -1932,7 +2103,7 @@
       currentKey = key;
       currentConf = customConf;
       currentExtraNote = extraNote;
-      currentGemini = Boolean(opts.gemini);
+      currentLevel = opts.level || null;
       currentTop = opts.top || null;
       currentPhotoIssue = opts.photoIssue || null;
       currentFeedback = null;
@@ -1956,7 +2127,7 @@
 
       refreshActiveResult(true);
       if (shouldSave) {
-        saveHistory(key, dt.name, conf, imgSrc, currentGemini, currentTop);
+        saveHistory(key, dt.name, conf, imgSrc, currentLevel, currentTop);
       }
       resultCard.scrollIntoView({ behavior: "smooth", block: "start" });
     }
@@ -2252,10 +2423,10 @@
         img.src = src;
       });
     }
-    async function saveHistory(key, title, conf, img, gemini, top) {
+    async function saveHistory(key, title, conf, img, level, top) {
       const thumb = await makeThumbnailDataUrl(img, 160);
       const list = loadHistory();
-      list.unshift({ key, title, conf, gemini, top, img: thumb, timestamp: Date.now() });
+      list.unshift({ key, title, conf, level, top, img: thumb, timestamp: Date.now() });
       writeHistory(list);
     }
     function formatHistoryTime(item) {
@@ -2264,6 +2435,10 @@
         return new Date(item.timestamp).toLocaleString(locale);
       }
       return item.time || "";
+    }
+    // Items saved before levels existed only know whether Gemini was used
+    function historyLevel(item) {
+      return item.level || (item.gemini ? "gemini" : null);
     }
     function renderHistory() {
       const wrap = document.getElementById("historyList");
@@ -2318,7 +2493,7 @@
         sub.className = "muted";
         const timeStr = formatHistoryTime(item);
         sub.textContent = [
-          typeof item.conf === "number" ? `${t().histConf} ${formatConf(item.conf)}` : item.gemini && t().geminiResult,
+          t().levels[historyLevel(item)]?.[0] || (typeof item.conf === "number" && `${t().histConf} ${formatConf(item.conf)}`),
           timeStr,
         ].filter(Boolean).join(" · ");
 
@@ -2354,7 +2529,7 @@
         ? entry.img
         : DISEASES[key].img;
       const conf = isObj && typeof entry.conf === "number" ? entry.conf : undefined;
-      showResult(key, imgSrc, conf, undefined, { saveToHistory: false, gemini: isObj && entry.gemini, top: isObj && Array.isArray(entry.top) ? entry.top : null });
+      showResult(key, imgSrc, conf, undefined, { saveToHistory: false, level: isObj ? historyLevel(entry) : null, top: isObj && Array.isArray(entry.top) ? entry.top : null });
     }
     window.openFromHistory = openFromHistory;
     // Clearing can be undone for 6 seconds; undoing early reverses the rows already sliding out

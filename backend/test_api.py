@@ -253,6 +253,7 @@ def test_heatmap_dropped_when_gemini_disagrees(monkeypatch, gemini_id, has_heatm
     assert data["disease_id"] == gemini_id
     assert bool(data["heatmap"]) is has_heatmap
     assert (data["confidence_pct"] is not None) is has_heatmap
+    assert data["confidence_level"] == "gemini"
 
 
 @pytest.mark.parametrize("proto, has_heatmap", [("https", True), ("http", False)])
@@ -327,12 +328,21 @@ def test_line_status_when_model_is_unsure(monkeypatch, gemini_id, expected, unex
     assert expected in reply and unexpected not in reply
 
 
-@pytest.mark.parametrize("conf, expected", [(99.99, "ความมั่นใจ มากกว่า 99%"), (87.26, "ความมั่นใจ 87.3%")])
-def test_line_never_shows_100_percent(monkeypatch, conf, expected):
+@pytest.mark.parametrize("conf, expected", [(99.99, "AI มั่นใจ"), (93.0, "ค่อนข้างมั่นใจ"), (87.26, "ควรถ่ายซ้ำ")])
+def test_line_shows_advice_instead_of_percent(monkeypatch, conf, expected):
     real = main.predict_local
     monkeypatch.setattr(main, "predict_local", lambda b, lang="th": {**real(b, lang), "confidence_pct": conf})
     reply = _line_reply(monkeypatch, {"type": "image", "id": "1"})
-    assert expected in reply and "100" not in reply.split("ความมั่นใจ")[1][:20]
+    assert expected in reply and f"{conf:.0f}" not in reply and "ความมั่นใจ" not in reply
+
+
+@pytest.mark.parametrize("disease, conf, level", [
+    ("Mealy Bug", 64.99, "unsure"), ("Mealy Bug", 65, "low"), ("Mealy Bug", 90, "mid"), ("Mealy Bug", 99, "mid"), ("Mealy Bug", 99.01, "high"),
+    ("Healthy_Fruit", 98, "low"), ("Healthy_Fruit", 99.5, "high"),
+    ("Leaf spot on fruit", 98, "low"), ("Leaf spot on fruit", 99.9, "mid"),
+])
+def test_confidence_level(disease, conf, level):
+    assert disease in main.DISEASES and main.confidence_level(disease, conf) == level
 
 
 @pytest.mark.parametrize("text, blocked", [

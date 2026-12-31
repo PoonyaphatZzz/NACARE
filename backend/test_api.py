@@ -32,6 +32,7 @@ client = TestClient(main.app)
 def isolated_db(tmp_path, monkeypatch):
     monkeypatch.setattr(main, "DB_PATH", tmp_path / "test_nacare.db")
     monkeypatch.setattr(main, "FEEDBACK_IMG_DIR", tmp_path / "feedback_images")
+    monkeypatch.setenv("GEMINI_API_KEY", "")  # tests must never spend the real quota
     main.init_db()
 
 
@@ -308,6 +309,30 @@ def _line_reply(monkeypatch, message):
     sig = base64.b64encode(hmac.new(b"test-line-secret", payload, hashlib.sha256).digest()).decode()
     client.post("/webhook/line", content=payload, headers={"x-line-signature": sig})
     return json.dumps(sent, ensure_ascii=False)
+
+
+@pytest.mark.parametrize("answer, rejected", [("no", True), ("yes", False), ("unsure", False), (None, False)])
+def test_plant_check_only_turns_away_a_clear_no(monkeypatch, answer, rejected):
+    monkeypatch.setattr(main, "gemini_plant_check", lambda _b: answer)
+    data = client.post("/api/predict", files={"file": ("m.jpg", MEALY.read_bytes(), "image/jpeg")}).json()
+    assert data["is_custard_apple"] is not rejected
+    assert data["disease_id"] == (None if rejected else "Mealy Bug")
+    if not rejected:
+        assert data["confidence_level"] == "high" and data["heatmap"] and data["source"] == "local_model"
+    reply = _line_reply(monkeypatch, {"type": "image", "id": "1"})
+    assert ("ไม่ใช่น้อยหน่า" in reply) is rejected and ("เพลี้ยแป้ง" in reply) is not rejected
+
+
+@pytest.mark.parametrize("text, expected", [
+    ('{"subject": "orange", "custard_apple": "no"}', "no"), ('[{"custard_apple": "Yes"}]', "yes"),
+    ('{"custard_apple": null}', None), ('{"custard_apple": false}', None), ("not json", None), ("[]", None),
+])
+def test_plant_check_reads_reply_safely(monkeypatch, text, expected):
+    class Fake:
+        def __init__(self): self.models = self
+        def generate_content(self, **_): return type("R", (), {"text": text})
+    monkeypatch.setattr(main, "get_gemini_client", Fake)
+    assert main.gemini_plant_check(MEALY.read_bytes()) == expected
 
 
 def test_line_treatment_button_shows_no_confidence(monkeypatch):

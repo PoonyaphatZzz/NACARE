@@ -315,6 +315,10 @@ def gemini_verify_image(image_bytes: bytes, lang: str = "th") -> dict[str, Any] 
         return None
 
 
+OTHER_PLANT_NOTE = {
+    "th": "ภาพนี้ดูเหมือนจะเป็นพืชหรือสิ่งอื่น ไม่ใช่น้อยหน่าครับ ถ้าเป็นน้อยหน่าจริง ลองถ่ายใบหรือผลให้ใกล้และชัดขึ้นอีกครั้งนะครับ",
+    "en": "This photo seems to show something other than custard apple. If it really is custard apple, please retake the leaf or fruit closer and sharper.",
+}
 PLANT_CHECK_PROMPT = (
     "What does this photo mainly show? Reply with JSON only: "
     '{"subject": "short name", "custard_apple": "yes" or "no" or "unsure"}\n'
@@ -519,6 +523,19 @@ async def predict_endpoint(file: UploadFile = File(...), lang: str = Form("th"))
                 "disease": None,
                 "top_predictions": local_res["top_predictions"],
             }
+    # The local model can be sure about other plants too. Gemini may only turn the photo away here, never change the answer
+    elif await run_in_threadpool(gemini_plant_check, image_bytes) == "no":
+        return {
+            "is_custard_apple": False,
+            "disease_id": None,
+            "confidence_pct": local_res["confidence_pct"],
+            "low_confidence": local_res["low_confidence"],
+            "source": "gemini_plant_check",
+            "note": OTHER_PLANT_NOTE[lang_norm],
+            "photo_issue": local_res["photo_issue"],
+            "disease": None,
+            "top_predictions": local_res["top_predictions"],
+        }
 
     # The heatmap and confidence belong to the local model's answer, so drop both when Gemini picked another disease
     same_answer = disease_id == local_res["disease_id"]
@@ -682,6 +699,8 @@ async def line_webhook(request: Request):
                             )
                             status = f"⚠️ AI ไม่แน่ใจ อาจเป็น: {guesses}"
                             note = "ลองถ่ายใหม่ให้ใกล้และชัดขึ้น เห็นรอยผิดปกติเต็มภาพนะครับ"
+                    elif await run_in_threadpool(gemini_plant_check, img_bytes) == "no":
+                        replies.append({"type": "text", "text": OTHER_PLANT_NOTE["th"], "quickReply": default_quick_reply()})
 
                     photo_warning = PHOTO_WARNINGS.get(local_res["photo_issue"])
                     if replies and photo_warning:

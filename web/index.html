@@ -1066,6 +1066,7 @@
           </button>
         </div>
 
+        <p class="muted" data-i18n="privacyNote" style="margin:10px 0 0; font-size:0.82rem;">รูปจะถูกส่งให้ Google Gemini ช่วยตรวจ และ Google อาจเก็บไว้พัฒนาบริการ อย่าถ่ายติดหน้าคนหรือข้อมูลส่วนตัว</p>
         <div class="sample-section">
           <span class="sample-label" data-i18n="sampleLabel">ลองกดดูจากภาพตัวอย่าง:</span>
           <div class="sample-row">
@@ -1185,7 +1186,7 @@
             <tr><td><strong>AI ไม่แน่ใจ</strong></td><td>ต่ำกว่า 65%</td><td>ราว 4 ใน 10</td></tr>
             <tr><td><strong>ตรวจซ้ำด้วย Gemini แล้ว</strong></td><td>ต่ำกว่า 65% หรือภาพไม่คล้ายน้อยหน่า</td><td>ยังไม่ได้วัด</td></tr>
           </table>
-          <p><strong>ตัวเลขนี้ใช้ได้กับภาพน้อยหน่าเท่านั้น</strong> ถ้าถ่ายพืชอื่น AI อาจขึ้นว่า "มั่นใจ" ทั้งที่ผิดได้</p>
+          <p><strong>ตัวเลขนี้ใช้ได้กับภาพน้อยหน่าเท่านั้น</strong> พืชอื่นบางภาพยังหลุดมาได้ และ AI อาจขึ้นว่า "มั่นใจ" ทั้งที่ผิด</p>
           <p class="muted">"จุดบนผล" และ "ผลปกติ" พลาดบ่อยกว่าโรคอื่น ถ้าคะแนนไม่เกิน 99% เราจะแนะนำให้ถ่ายซ้ำเสมอ และ "จุดบนผล" จะไม่ขึ้นระดับสูงสุด</p>
         </div>
         <div class="card">
@@ -1202,9 +1203,9 @@
         <div class="card">
           <h2>ข้อจำกัดที่ควรรู้</h2>
           <ul>
-            <li><strong>ใช้กับน้อยหน่าเท่านั้น</strong> เราลองให้ดูภาพส้ม 34 ภาพ มี 22 ภาพที่ AI ยังตอบเหมือนเป็นน้อยหน่า</li>
+            <li><strong>ใช้กับน้อยหน่าเท่านั้น</strong> AI ของเราอย่างเดียวตอบภาพส้มเหมือนเป็นน้อยหน่า 22 จาก 34 ภาพ จึงให้ Gemini ช่วยดูว่าเป็นน้อยหน่าไหมก่อนแสดงผล ตอนทดสอบกับภาพพืชและสิ่งอื่นที่หลอก AI ของเราได้ 40 ภาพ กันได้ 33 ภาพ และปัดน้อยหน่าทิ้งผิด 1 จาก 45 ภาพ</li>
             <li><strong>ภาพที่เห็นผลชัดใช้ได้ดีกว่าภาพใบหรือทั้งต้น</strong> AI บอกผิดว่าไม่ใช่น้อยหน่า 2 จาก 57 ภาพที่เห็นผลชัด แต่ผิดถึง 39 จาก 191 ภาพใบหรือทั้งต้น (นับก่อนให้ Gemini ช่วยดู)</li>
-            <li>เมื่อ AI ไม่แน่ใจ ระบบจะให้ Gemini ช่วยดูซ้ำ ส่วนนี้เรายังไม่ได้วัดว่าถูกบ่อยแค่ไหน</li>
+            <li>เมื่อ AI ไม่แน่ใจเรื่องโรค ระบบจะให้ Gemini ช่วยบอกโรค ส่วนนี้เรายังไม่ได้วัดว่าถูกบ่อยแค่ไหน</li>
             <li>ชื่อโรคของภาพที่ใช้สอนและทดสอบ ยังไม่ได้ให้ผู้เชี่ยวชาญตรวจซ้ำทุกภาพ</li>
             <li>ตัวเลขความแม่นมาจากโมเดลที่สอนด้วยวิธีเดียวกับในแอป ไม่ใช่ตัวในแอปโดยตรง จึงเป็นค่าประมาณ</li>
           </ul>
@@ -1236,7 +1237,7 @@
             <tr><td><strong>AI is not sure</strong></td><td>under 65%</td><td>about 4 in 10</td></tr>
             <tr><td><strong>Double-checked by Gemini</strong></td><td>under 65%, or the photo does not look like custard apple</td><td>not measured yet</td></tr>
           </table>
-          <p><strong>These rates only hold for custard apple photos.</strong> With another plant, the AI can say it is confident and still be wrong.</p>
+          <p><strong>These rates only hold for custard apple photos.</strong> Some photos of other plants still slip through, and the AI can say it is confident and be wrong.</p>
           <p class="muted">Fruit spot and healthy fruit are wrong more often. At a score of 99% or less we always advise a retake, and fruit spot never gets the top level.</p>
         </div>
         <div class="card">
@@ -1253,9 +1254,9 @@
         <div class="card">
           <h2>Limits to know about</h2>
           <ul>
-            <li><strong>Custard apple only.</strong> We showed it 34 photos of oranges, and it still answered 22 of them as if they were custard apple.</li>
+            <li><strong>Custard apple only.</strong> Our AI alone answered 22 of 34 orange photos as if they were custard apple, so Gemini now checks whether it is custard apple before you see a result. In a test with 40 photos of other things that had fooled our AI, it stopped 33, and it wrongly turned away 1 of 45 custard apple photos.</li>
             <li><strong>Photos with the fruit clearly visible work better than leaves or whole trees.</strong> It wrongly said “not custard apple” for 2 of 57 clear fruit photos, but for 39 of 191 photos of leaves or whole trees (counted before any Gemini re-check).</li>
-            <li>When the AI is not sure, Gemini takes a second look. We have not measured how often that is right.</li>
+            <li>When the AI is not sure about the disease, Gemini suggests one. We have not measured how often that is right.</li>
             <li>An expert has not yet rechecked every disease label in the training and test photos.</li>
             <li>Accuracy figures come from models trained the same way as the one in this app, not from that exact model, so they are estimates.</li>
           </ul>
@@ -1327,6 +1328,7 @@
         uploadTitle: "เลือกภาพใบหรือผลน้อยหน่าที่ต้องการตรวจ",
         uploadSub: "รองรับไฟล์ JPG, PNG หรือถ่ายจากกล้องมือถือได้ทันที",
         pickBtn: "ถ่ายรูป / เลือกรูปจากเครื่อง",
+        privacyNote: "รูปจะถูกส่งให้ Google Gemini ช่วยตรวจ และ Google อาจเก็บไว้พัฒนาบริการ อย่าถ่ายติดหน้าคนหรือข้อมูลส่วนตัว",
         sampleLabel: "ลองกดดูจากภาพตัวอย่าง:",
         photoCredit: "ภาพผลปกติโดย",
         samples: {
@@ -1418,6 +1420,7 @@
         uploadTitle: "Choose a custard apple leaf or fruit photo",
         uploadSub: "Supports JPG, PNG or instant mobile camera capture",
         pickBtn: "Take Photo / Choose Image",
+        privacyNote: "Photos are sent to Google Gemini for checking, and Google may keep them to improve its services. Please keep faces and personal details out of the frame.",
         sampleLabel: "Try with real orchard sample photos:",
         photoCredit: "Healthy fruit photo by",
         samples: {

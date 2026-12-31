@@ -102,7 +102,7 @@ def build_guide_flex() -> dict[str, Any]:
                     {"type": "text", "text": "จ่อกล้องให้เห็นจุดดำหรือใบที่มีอาการชัดๆ (หลีกเลี่ยงย้อนแสง)", "size": "sm", "color": "#444444", "wrap": True},
                     {"type": "separator"},
                     {"type": "text", "text": "2. ส่งรูปเข้ามาในแชทนี้ได้เลย", "weight": "bold", "size": "md", "color": "#1B4332", "wrap": True},
-                    {"type": "text", "text": "รอสักครู่ ระบบจะบอกชื่อโรค ระดับความเสี่ยง และวิธีแก้ให้ทันที", "size": "sm", "color": "#444444", "wrap": True},
+                    {"type": "text", "text": "รอสักครู่ ระบบจะบอกชื่อโรค ระดับความเสี่ยง และวิธีแก้ให้ทันที รูปจะถูกส่งให้ Google Gemini ช่วยดูด้วย อย่าถ่ายติดหน้าคนหรือข้อมูลส่วนตัว", "size": "sm", "color": "#444444", "wrap": True},
                     {"type": "separator"},
                     {"type": "text", "text": "3. กดปุ่มถามต่อได้เลย ไม่ต้องพิมพ์ยาว", "weight": "bold", "size": "md", "color": "#1B4332", "wrap": True},
                     {"type": "text", "text": "เช่น ถามวิธีป้องกัน หรือฝนตกบ่อยควรดูแลอย่างไร", "size": "sm", "color": "#444444", "wrap": True},

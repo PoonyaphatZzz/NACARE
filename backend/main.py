@@ -254,6 +254,26 @@ def predict_local(image_bytes: bytes, lang: str = "th") -> dict[str, Any]:
     }
 
 
+# How often answers were right in cross-validation, measured in ml/results/README.md (1 Jan 2027).
+# These two answers were right only about 1 time in 4 below a score of 99.
+WEAK_BELOW_99 = {"Healthy_Fruit", "Leaf spot on fruit"}
+LINE_LEVELS = {
+    "high": "🔍 AI มั่นใจ (ตอนทดสอบกับภาพน้อยหน่า คำตอบระดับนี้ถูกราว 9 ใน 10 ภาพ)",
+    "mid": "🔍 AI ค่อนข้างมั่นใจ (ตอนทดสอบกับภาพน้อยหน่า คำตอบระดับนี้ถูกราว 7 ใน 10 ภาพ) เทียบกับอาการด้านล่างก่อนนะครับ",
+    "low": "⚠️ ควรถ่ายซ้ำ (ตอนทดสอบกับภาพน้อยหน่า คำตอบระดับนี้ถูกไม่ถึงครึ่ง) ถ่ายใหม่ให้ใกล้และชัดขึ้นก่อนตัดสินใจนะครับ",
+}
+
+
+def confidence_level(disease_id: str, conf: float) -> str:
+    if conf < 65:
+        return "unsure"
+    if conf < 90 or (conf <= 99 and disease_id in WEAK_BELOW_99):
+        return "low"
+    if conf <= 99 or disease_id == "Leaf spot on fruit":
+        return "mid"
+    return "high"
+
+
 def gemini_verify_image(image_bytes: bytes, lang: str = "th") -> dict[str, Any] | None:
     client = get_gemini_client()
     if client is None:
@@ -466,6 +486,7 @@ async def predict_endpoint(file: UploadFile = File(...), lang: str = Form("th"))
         "disease_id": disease_id,
         "confidence_pct": local_res["confidence_pct"] if same_answer else None,
         "low_confidence": local_res["low_confidence"],
+        "confidence_level": "gemini" if source == "gemini_fallback" else confidence_level(disease_id, local_res["confidence_pct"]),
         "source": source,
         "note": note,
         "photo_issue": local_res["photo_issue"],
@@ -590,8 +611,7 @@ async def line_webhook(request: Request):
                     img_bytes = await fetch_line_image(msg["id"], token)
                     local_res = await run_in_threadpool(predict_local, img_bytes, "th")
                     d_id = local_res["disease_id"]
-                    conf = local_res["confidence_pct"]
-                    status = f"🔍 ความมั่นใจ {'มากกว่า 99' if conf > 99 else f'{conf:.1f}'}%"
+                    status = LINE_LEVELS.get(confidence_level(d_id, local_res["confidence_pct"]))
                     note = None
                     if not local_res["is_custard_apple"] or local_res["low_confidence"]:
                         g_res = await run_in_threadpool(gemini_verify_image, img_bytes, "th")
@@ -604,9 +624,9 @@ async def line_webhook(request: Request):
                         elif g_res and g_res.get("disease_id") in DISEASES:
                             d_id = g_res["disease_id"]
                             if d_id == local_res["disease_id"]:
-                                status += " · ตรวจซ้ำด้วย Gemini แล้ว"
+                                status = "🔍 ตรวจซ้ำด้วย Gemini แล้ว เทียบกับอาการด้านล่างก่อนนะครับ"
                             else:
-                                status = "🔍 ผลจากการตรวจซ้ำด้วย Gemini"
+                                status = "🔍 ผลจากการตรวจซ้ำด้วย Gemini เทียบกับอาการด้านล่างก่อนนะครับ"
                             note = g_res.get("note_th")
                         elif not local_res["is_custard_apple"]:
                             replies.append({
@@ -616,7 +636,7 @@ async def line_webhook(request: Request):
                             })
                         else:
                             guesses = ", ".join(
-                                f"{DISEASES[p['disease_id']]['short_th']} {p['confidence_pct']:.0f}%" for p in local_res["top_predictions"]
+                                DISEASES[p["disease_id"]]["short_th"] for p in local_res["top_predictions"]
                             )
                             status = f"⚠️ AI ไม่แน่ใจ อาจเป็น: {guesses}"
                             note = "ลองถ่ายใหม่ให้ใกล้และชัดขึ้น เห็นรอยผิดปกติเต็มภาพนะครับ"

@@ -32,6 +32,8 @@
       --ok: #15803D;
       --ok-soft: #DCFCE7;
       --radius: 16px;
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+      --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
       --radius-sm: 10px;
       --shadow-sm: 0 1px 3px rgba(27, 67, 50, 0.05), 0 1px 2px rgba(27, 67, 50, 0.04);
       --shadow-md: 0 8px 24px rgba(27, 67, 50, 0.07), 0 2px 6px rgba(27, 67, 50, 0.04);
@@ -183,15 +185,11 @@
       min-height: 28px;
       border-radius: 999px;
       cursor: pointer;
-      transition: background 0.16s cubic-bezier(0.22, 1, 0.36, 1), color 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.16s cubic-bezier(0.22, 1, 0.36, 1), transform 0.15s cubic-bezier(0.22, 1, 0.36, 1);
+      transition: background 0.16s cubic-bezier(0.22, 1, 0.36, 1), color 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.16s cubic-bezier(0.22, 1, 0.36, 1), transform 0.35s var(--spring);
     }
     .lang-btn:hover { color: var(--green); }
-    .lang-btn:active { transform: scale(0.97); }
-    .lang-btn.active {
-      background: var(--green);
-      color: #fff;
-      box-shadow: 0 1px 3px rgba(27, 67, 50, 0.2);
-    }
+    .lang-btn:active { transform: scale(0.94); transition-duration: 0.07s; }
+    .lang-btn.active { color: #fff; }
 
     .tabs {
       display: flex;
@@ -214,7 +212,7 @@
       display: inline-flex;
       align-items: center;
       gap: 7px;
-      transition: background 0.16s cubic-bezier(0.22, 1, 0.36, 1), color 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.16s cubic-bezier(0.22, 1, 0.36, 1), transform 0.15s cubic-bezier(0.22, 1, 0.36, 1);
+      transition: background 0.16s cubic-bezier(0.22, 1, 0.36, 1), color 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.16s cubic-bezier(0.22, 1, 0.36, 1), transform 0.35s var(--spring);
       white-space: nowrap;
     }
     .tab-btn svg {
@@ -223,12 +221,8 @@
       flex-shrink: 0;
     }
     .tab-btn:hover { color: var(--green); }
-    .tab-btn:active { transform: scale(0.97); }
-    .tab-btn.active {
-      background: var(--surface);
-      color: var(--green);
-      box-shadow: var(--shadow-sm);
-    }
+    .tab-btn:active { transform: scale(0.94); transition-duration: 0.07s; }
+    .tab-btn.active { color: var(--green); }
 
     main {
       max-width: 960px;
@@ -244,11 +238,10 @@
     .panel { display: none; }
     .panel.active {
       display: block;
-      animation: fadeSlide 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+      animation: fadeSlide 0.3s var(--ease);
     }
     @keyframes fadeSlide {
-      from { opacity: 0; transform: translateY(6px); }
-      to { opacity: 1; transform: translateY(0); }
+      from { opacity: 0; transform: translateX(var(--from, 0)); }
     }
 
     .hero {
@@ -312,13 +305,6 @@
       border-color: var(--green-mid);
       background: #F2F8F4;
     }
-    .upload-zone.loading .upload-icon {
-      animation: iconPulse 1.1s infinite ease-in-out;
-    }
-    @keyframes iconPulse {
-      0%, 100% { transform: scale(1); opacity: 1; }
-      50% { transform: scale(1.07); opacity: 0.78; }
-    }
     .upload-icon {
       width: 52px;
       height: 52px;
@@ -330,7 +316,22 @@
       margin: 0 auto 12px;
       border: 1px solid var(--green-border);
     }
-    .upload-icon svg { width: 26px; height: 26px; }
+    .upload-icon svg {
+      grid-area: 1 / 1;
+      width: 26px;
+      height: 26px;
+      opacity: 0;
+      transform: scale(0.4) rotate(-40deg);
+      transition: opacity 0.2s ease, transform 0.4s var(--spring);
+    }
+    .upload-zone:not(.loading, .done) .icon-camera,
+    .upload-zone.loading .icon-ring,
+    .upload-zone.done:not(.loading) .icon-check { opacity: 1; transform: none; }
+    .icon-ring circle { transform-origin: center; stroke-dasharray: 38 20; }
+    .upload-zone.loading .icon-ring circle { animation: spin 0.8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .upload-icon { transition: transform 0.35s var(--spring); }
+    .upload-zone.dragover .upload-icon { transform: translateY(-6px) scale(1.15); }
     .upload-title {
       margin: 0 0 4px;
       font-weight: 700;
@@ -359,13 +360,13 @@
       font-size: 0.98rem;
       cursor: pointer;
       box-shadow: 0 2px 6px rgba(27, 67, 50, 0.18);
-      transition: background 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.16s cubic-bezier(0.22, 1, 0.36, 1), transform 0.15s cubic-bezier(0.22, 1, 0.36, 1);
+      transition: background 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.16s cubic-bezier(0.22, 1, 0.36, 1), transform 0.35s var(--spring), translate 0.3s var(--ease);
     }
     .btn-primary:hover {
       background: var(--green-mid);
       box-shadow: 0 4px 12px rgba(27, 67, 50, 0.22);
     }
-    .btn-primary:active { transform: scale(0.97); }
+    .btn-primary:active { transform: scale(0.94); transition-duration: 0.07s; }
     .btn-primary svg { width: 19px; height: 19px; flex-shrink: 0; }
 
     .btn-outline {
@@ -383,14 +384,14 @@
       font-size: 0.88rem;
       font-weight: 500;
       cursor: pointer;
-      transition: border-color 0.16s cubic-bezier(0.22, 1, 0.36, 1), color 0.16s cubic-bezier(0.22, 1, 0.36, 1), background 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.16s cubic-bezier(0.22, 1, 0.36, 1), transform 0.15s cubic-bezier(0.22, 1, 0.36, 1);
+      transition: border-color 0.16s cubic-bezier(0.22, 1, 0.36, 1), color 0.16s cubic-bezier(0.22, 1, 0.36, 1), background 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.16s cubic-bezier(0.22, 1, 0.36, 1), transform 0.35s var(--spring);
     }
     .btn-outline:hover {
       border-color: var(--green-mid);
       color: var(--green);
       background: #F8FBF9;
     }
-    .btn-outline:active { transform: scale(0.97); }
+    .btn-outline:active { transform: scale(0.94); transition-duration: 0.07s; }
     .btn-outline.selected {
       background: var(--green);
       color: #fff;
@@ -437,6 +438,15 @@
     .result-media {
       min-width: 0;
     }
+    .photo-stack { position: relative; }
+    .photo-stack #heatImg {
+      position: absolute;
+      inset: 0;
+      height: 100%;
+      opacity: 0;
+      transition: opacity 0.35s ease;
+    }
+    .photo-stack.heat #heatImg { opacity: 1; }
     .preview-img {
       width: 100%;
       aspect-ratio: 4 / 3;
@@ -468,9 +478,9 @@
       text-underline-offset: 3px;
       text-decoration-color: rgba(92, 102, 95, 0.45);
       cursor: pointer;
-      transition: color 0.16s cubic-bezier(0.22, 1, 0.36, 1), transform 0.15s cubic-bezier(0.22, 1, 0.36, 1);
+      transition: color 0.16s cubic-bezier(0.22, 1, 0.36, 1), transform 0.35s var(--spring);
     }
-    .link-muted:active { transform: scale(0.97); }
+    .link-muted:active { transform: scale(0.94); transition-duration: 0.07s; }
     .link-muted:hover,
     .link-muted.picked {
       color: var(--green);
@@ -513,6 +523,7 @@
       font-size: 0.85rem;
       color: var(--text-muted);
       margin-top: 4px;
+      font-variant-numeric: tabular-nums;
     }
     .conf-bar {
       height: 8px;
@@ -728,10 +739,70 @@
       font-weight: 600;
       color: var(--green-mid);
       cursor: pointer;
-      transition: color 0.16s cubic-bezier(0.22, 1, 0.36, 1), transform 0.15s cubic-bezier(0.22, 1, 0.36, 1);
+      transition: color 0.16s cubic-bezier(0.22, 1, 0.36, 1), transform 0.35s var(--spring);
     }
     .card-action-link:hover { color: var(--green); text-decoration: underline; }
-    .card-action-link:active { transform: scale(0.97); }
+    .card-action-link:active { transform: scale(0.94); transition-duration: 0.07s; }
+
+    .disease-card[hidden] { display: none; }
+    #diseaseGrid { align-items: start; }
+    /* 0fr to 1fr is a transition, so a second tap reverses it from where it is */
+    .card-more { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.35s var(--ease); }
+    .card-more > div { overflow: hidden; opacity: 0; transition: opacity 0.25s ease; }
+    .disease-card.open .card-more { grid-template-rows: 1fr; }
+    .disease-card.open .card-more > div { opacity: 1; }
+    .card-more h4 { margin: 0 0 2px; font-size: 0.9rem; color: var(--green); }
+    .card-more .btn-outline { margin: 0 0 10px; }
+
+    /* Pill that slides behind the active tab or language */
+    .tabs, .lang-toggle { position: relative; }
+    .tab-btn, .lang-btn { position: relative; z-index: 1; }
+    .pill {
+      position: absolute;
+      left: 0;
+      top: 0;
+      border-radius: 9px;
+      background: var(--surface);
+      box-shadow: var(--shadow-sm);
+    }
+    .lang-toggle .pill { border-radius: 999px; background: var(--green); }
+    .pill.ready { transition: transform 0.35s var(--ease), width 0.35s var(--ease), height 0.35s var(--ease); }
+
+    /* Soft light that follows the mouse */
+    .upload-zone, .disease-card { position: relative; }
+    @media (hover: hover) and (pointer: fine) {
+      .upload-zone::before, #diseaseGrid .disease-card::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), rgba(45, 106, 79, 0.16), transparent 70%);
+        opacity: 0;
+        transition: opacity 0.25s ease;
+        pointer-events: none;
+      }
+      .upload-zone:hover::before, #diseaseGrid .disease-card:hover::before { opacity: 1; }
+    }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 28px;
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 10px 12px 10px 18px;
+      border-radius: 14px;
+      background: var(--green);
+      color: #fff;
+      white-space: nowrap;
+      transform: translate(-50%, 24px);
+      opacity: 0;
+      visibility: hidden;
+      transition: transform 0.35s var(--spring), opacity 0.2s ease, visibility 0.2s;
+    }
+    .toast.show { transform: translate(-50%, 0); opacity: 1; visibility: visible; }
 
     /* History */
     .history-header {
@@ -833,9 +904,8 @@
         text-align: center;
         line-height: 1.2;
       }
-      .tab-btn.active {
+      .tabs .pill {
         background: var(--green-soft);
-        color: var(--green);
         box-shadow: none;
       }
       main {
@@ -858,6 +928,7 @@
       .disease-grid {
         grid-template-columns: 1fr;
       }
+      .toast { bottom: calc(82px + env(safe-area-inset-bottom, 0px)); }
       .history-item {
         flex-direction: column;
         align-items: stretch;
@@ -896,6 +967,7 @@
 
       <div class="nav-actions">
         <nav class="tabs" aria-label="เมนูหลัก">
+          <span class="pill" aria-hidden="true"></span>
           <button type="button" class="tab-btn active" data-tab="scan">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
@@ -920,6 +992,7 @@
         </nav>
 
         <div class="lang-toggle" role="group" aria-label="Language switch">
+          <span class="pill" aria-hidden="true"></span>
           <button type="button" class="lang-btn active" data-lang="th">TH</button>
           <button type="button" class="lang-btn" data-lang="en">EN</button>
         </div>
@@ -940,10 +1013,12 @@
         <div class="upload-zone" id="dropzone">
           <input type="file" id="fileInput" accept="image/*" hidden />
           <div class="upload-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <svg class="icon-camera" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
               <circle cx="12" cy="13" r="4"/>
             </svg>
+            <svg class="icon-ring" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9"/></svg>
+            <svg class="icon-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
           </div>
           <p class="upload-title" data-i18n="uploadTitle">เลือกภาพใบหรือผลน้อยหน่าที่ต้องการตรวจ</p>
           <p class="upload-sub" data-i18n="uploadSub">รองรับไฟล์ JPG, PNG หรือถ่ายจากกล้องมือถือได้ทันที</p>
@@ -974,7 +1049,10 @@
       <div id="resultCard" class="card result-card" style="display:none;">
         <div class="result-grid">
           <div class="result-media">
-            <img id="resImg" class="preview-img" alt="ภาพน้อยหน่าที่ตรวจ" />
+            <div class="photo-stack" id="photoStack">
+              <img id="resImg" class="preview-img" alt="ภาพน้อยหน่าที่ตรวจ" />
+              <img id="heatImg" class="preview-img" alt="" />
+            </div>
             <div id="heatRow" style="display:none; margin-top:9px;">
               <button type="button" class="btn-outline" id="heatBtn" aria-pressed="false"></button>
               <p id="heatNote" class="muted" style="display:none; margin:6px 0 0; font-size:0.82rem;" data-i18n="heatNote"></p>
@@ -1078,6 +1156,10 @@
       <div id="historyList"></div>
     </section>
   </main>
+  <div class="toast" id="undoToast" role="status">
+    <span data-i18n="histCleared">ล้างประวัติแล้ว</span>
+    <button type="button" class="btn-outline" id="undoBtn" data-i18n="undo">เลิกทำ</button>
+  </div>
   </div>
 
   <script>
@@ -1146,6 +1228,10 @@
         filterLeaf: "ดูที่ใบ",
         filterHealthy: "น้อยหน่าปกติ",
         cardAction: "ดูวิธีดูแล",
+        cardClose: "ย่อ",
+        cardAsk: "ถามต่อเรื่องนี้",
+        histCleared: "ล้างประวัติแล้ว",
+        undo: "เลิกทำ",
         seasonTag: "เฝ้าระวังล่วงหน้า",
         seasonTitle: "ความเสี่ยงโรคน้อยหน่าในแต่ละฤดู",
         seasonDesc: "รู้ทันโรคที่ระบาดบ่อยในแต่ละช่วงของปีเพื่อเตรียมป้องกันได้ตรงจุด",
@@ -1225,6 +1311,10 @@
         filterLeaf: "Leaves",
         filterHealthy: "Healthy",
         cardAction: "View care guide",
+        cardClose: "Show less",
+        cardAsk: "Ask about this",
+        histCleared: "History cleared",
+        undo: "Undo",
         seasonTag: "Seasonal Watch",
         seasonTitle: "Seasonal Disease Risks",
         seasonDesc: "Stay ahead of common outbreaks each season with targeted prevention.",
@@ -1466,9 +1556,22 @@
     let predictAbortController = null;
     let seasonsReqId = 0;
     let isChatBusy = false;
+    let countFrame = 0;
 
     function t() {
       return I18N[currentLang];
+    }
+
+    const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+    const EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
+
+    // Slide the pill behind the active button; also runs when text or screen size changes
+    function movePill(group) {
+      const active = group.querySelector(".active");
+      const pill = group.querySelector(".pill");
+      pill.style.width = `${active.offsetWidth}px`;
+      pill.style.height = `${active.offsetHeight}px`;
+      pill.style.transform = `translate(${active.offsetLeft}px, ${active.offsetTop}px)`;
     }
 
     // Never print a rounded-up "100%"
@@ -1493,6 +1596,7 @@
       document.querySelectorAll(".lang-btn").forEach(btn => {
         btn.classList.toggle("active", btn.dataset.lang === currentLang);
       });
+      movePill(document.querySelector(".lang-toggle"));
 
       document.querySelectorAll("[data-i18n]").forEach(el => {
         const key = el.dataset.i18n;
@@ -1574,9 +1678,14 @@
 
     // Tab switching
     function switchTab(tabName) {
+      // New page comes in from the side its tab is on
+      const order = [...document.querySelectorAll(".tab-btn")].map(b => b.dataset.tab);
+      const current = document.querySelector(".tab-btn.active").dataset.tab;
+      document.querySelector("main").style.setProperty("--from", order.indexOf(tabName) < order.indexOf(current) ? "-36px" : "36px");
       document.querySelectorAll(".tab-btn").forEach(b => {
         b.classList.toggle("active", b.dataset.tab === tabName);
       });
+      movePill(document.querySelector(".tabs"));
       document.querySelectorAll(".panel").forEach(p => {
         p.classList.toggle("active", p.id === "tab-" + tabName);
       });
@@ -1602,9 +1711,31 @@
       e.preventDefault();
       dropzone.classList.add("dragover");
     });
-    dropzone.addEventListener("dragleave", () => {
-      dropzone.classList.remove("dragover");
+    dropzone.addEventListener("dragleave", (e) => {
+      if (!dropzone.contains(e.relatedTarget)) dropzone.classList.remove("dragover");
     });
+    // A photo dropped beside the box must not make the browser leave the page
+    window.addEventListener("dragover", (e) => e.preventDefault());
+    window.addEventListener("drop", (e) => e.preventDefault());
+
+    // Mouse only: the light follows the pointer, and the main button leans towards it
+    if (matchMedia("(hover: hover) and (pointer: fine)").matches) {
+      document.addEventListener("pointermove", (e) => {
+        const box = e.target.closest?.(".upload-zone, .disease-card");
+        if (!box) return;
+        const r = box.getBoundingClientRect();
+        box.style.setProperty("--mx", `${e.clientX - r.left}px`);
+        box.style.setProperty("--my", `${e.clientY - r.top}px`);
+      });
+      const pickBtn = document.getElementById("pickBtn");
+      dropzone.addEventListener("pointermove", (e) => {
+        if (reducedMotion.matches) return;
+        const r = dropzone.getBoundingClientRect();
+        const pull = (offset, size) => (offset / size - 0.5) * 16;
+        pickBtn.style.translate = `${pull(e.clientX - r.left, r.width)}px ${pull(e.clientY - r.top, r.height)}px`;
+      });
+      dropzone.addEventListener("pointerleave", () => { pickBtn.style.translate = ""; });
+    }
     dropzone.addEventListener("drop", (e) => {
       e.preventDefault();
       dropzone.classList.remove("dragover");
@@ -1656,6 +1787,8 @@
           showScanError(photoIssueText(data.photo_issue) || data.note || t().notCustardApple);
           return;
         }
+        dropzone.classList.add("done");
+        setTimeout(() => dropzone.classList.remove("done"), 1600);
         showResult(data.disease_id, previewUrl, data.confidence_pct, data.note, {
           heatmap: data.heatmap,
           gemini: data.source === "gemini_fallback",
@@ -1717,11 +1850,12 @@
       badge.className = "badge " + (d.risk === "high" ? "badge-high" : d.risk === "med" ? "badge-med" : "badge-ok");
 
       document.getElementById("resTitle").textContent = dt.name;
-      const confText = [
-        hasConf && `${t().confLabel} ${formatConf(conf)}`,
+      const confLine = (shown) => [
+        hasConf && `${t().confLabel} ${shown}`,
         currentGemini && (hasConf ? t().geminiChecked : t().geminiResult),
         currentExtraNote,
       ].filter(Boolean).join(" · ");
+      const confText = confLine(formatConf(conf));
       document.getElementById("resConfText").textContent = confText;
       document.getElementById("confRow").style.display = confText ? "" : "none";
       document.getElementById("confBarWrap").style.display = hasConf ? "" : "none";
@@ -1741,6 +1875,16 @@
 
       const confBar = document.getElementById("resConfBar");
       const targetWidth = `${Math.min(100, conf)}%`;
+      cancelAnimationFrame(countFrame);
+      if (animateBar && hasConf && !reducedMotion.matches) {
+        const start = performance.now();
+        const tick = (now) => {
+          const k = Math.min(1, Math.max(0, (now - start) / 700));
+          document.getElementById("resConfText").textContent = k < 1 ? confLine(`${Math.floor(conf * (1 - (1 - k) ** 3))}%`) : confText;
+          if (k < 1) countFrame = requestAnimationFrame(tick);
+        };
+        countFrame = requestAnimationFrame(tick);
+      }
       if (animateBar) {
         confBar.style.width = "0%";
         requestAnimationFrame(() => {
@@ -1768,7 +1912,9 @@
 
     let currentImg = "", currentHeatmap = null, heatOn = false;
     function refreshHeatmap() {
-      document.getElementById("resImg").src = heatOn ? currentHeatmap : currentImg;
+      document.getElementById("resImg").src = currentImg;
+      if (currentHeatmap) document.getElementById("heatImg").src = currentHeatmap;
+      document.getElementById("photoStack").classList.toggle("heat", heatOn);
       document.getElementById("heatRow").style.display = currentHeatmap ? "block" : "none";
       document.getElementById("heatNote").style.display = heatOn ? "block" : "none";
       const btn = document.getElementById("heatBtn");
@@ -1908,10 +2054,11 @@
       const grid = document.getElementById("diseaseGrid");
       grid.innerHTML = "";
       Object.entries(DISEASES).forEach(([key, d]) => {
-        if (partFilter !== "all" && d.part !== partFilter) return;
         const dt = d[currentLang];
         const card = document.createElement("div");
         card.className = "card disease-card";
+        card.dataset.part = d.part;
+        card.hidden = partFilter !== "all" && d.part !== partFilter;
 
         const img = document.createElement("img");
         img.src = d.img;
@@ -1934,17 +2081,66 @@
         btn.type = "button";
         btn.className = "card-action-link";
         btn.textContent = t().cardAction;
-        btn.addEventListener("click", () => openDiseaseGuide(key));
+        btn.setAttribute("aria-expanded", "false");
 
-        card.append(img, badgeWrap, h3, p, btn);
+        const more = document.createElement("div");
+        more.className = "card-more";
+        more.inert = true;
+        const inner = document.createElement("div");
+        const addText = (tag, text) => {
+          const el = document.createElement(tag);
+          el.textContent = text;
+          inner.appendChild(el);
+        };
+        addText("h4", t().lblPrevention);
+        addText("p", dt.prevention);
+        addText("h4", t().lblTreatment);
+        addText("p", dt.treatment);
+        if (d.part !== "healthy") addText("p", t().labelAdvice);
+        const ask = document.createElement("button");
+        ask.type = "button";
+        ask.className = "btn-outline";
+        ask.textContent = t().cardAsk;
+        ask.addEventListener("click", () => openDiseaseGuide(key));
+        inner.appendChild(ask);
+        more.appendChild(inner);
+
+        btn.addEventListener("click", () => {
+          const open = card.classList.toggle("open");
+          more.inert = !open;
+          btn.setAttribute("aria-expanded", String(open));
+          btn.textContent = open ? t().cardClose : t().cardAction;
+        });
+
+        card.append(img, badgeWrap, h3, p, more, btn);
         grid.appendChild(card);
+      });
+    }
+    // Cards that stay on screen glide to their new place, starting from where they are now
+    function filterDiseases(part) {
+      currentPartFilter = part;
+      const cards = [...document.querySelectorAll("#diseaseGrid .disease-card")];
+      const before = new Map(cards.filter(c => !c.hidden).map(c => [c, c.getBoundingClientRect()]));
+      cards.forEach(c => {
+        c.glide?.cancel();
+        c.hidden = part !== "all" && c.dataset.part !== part;
+      });
+      if (reducedMotion.matches) return;
+      cards.forEach(c => {
+        const from = before.get(c);
+        if (!from || c.hidden) return;
+        const to = c.getBoundingClientRect();
+        c.glide = c.animate(
+          [{ transform: `translate(${from.left - to.left}px, ${from.top - to.top}px)` }, { transform: "none" }],
+          { duration: 380, easing: EASE }
+        );
       });
     }
     document.querySelectorAll(".filter-btn").forEach(btn => {
       btn.addEventListener("click", () => {
         document.querySelectorAll(".filter-btn").forEach(b => b.classList.remove("selected"));
         btn.classList.add("selected");
-        renderDiseases(btn.dataset.part);
+        filterDiseases(btn.dataset.part);
       });
     });
 
@@ -2161,15 +2357,48 @@
       showResult(key, imgSrc, conf, undefined, { saveToHistory: false, gemini: isObj && entry.gemini, top: isObj && Array.isArray(entry.top) ? entry.top : null });
     }
     window.openFromHistory = openFromHistory;
+    // Clearing can be undone for 6 seconds; undoing early reverses the rows already sliding out
+    let clearedHistory = [], clearedRows = [], undoTimer = 0;
+    const undoToast = document.getElementById("undoToast");
     document.getElementById("clearHistoryBtn").addEventListener("click", () => {
+      const list = loadHistory();
+      if (!list.length) return;
+      clearedHistory = list;
       try {
         localStorage.removeItem(HIST_KEY);
       } catch {}
-      renderHistory();
+      clearedRows = [...document.querySelectorAll("#historyList .history-item")].map((row, i) => row.animate(
+        [{}, { opacity: 0, transform: "translateX(-48px)" }],
+        reducedMotion.matches ? { duration: 0 } : { duration: 240, delay: i * 35, easing: EASE, fill: "forwards" }
+      ));
+      Promise.allSettled(clearedRows.map(a => a.finished)).then(() => {
+        if (!loadHistory().length) renderHistory();
+      });
+      undoToast.classList.add("show");
+      clearTimeout(undoTimer);
+      undoTimer = setTimeout(() => {
+        undoToast.classList.remove("show");
+        clearedHistory = [];
+      }, 6000);
+    });
+    document.getElementById("undoBtn").addEventListener("click", () => {
+      clearTimeout(undoTimer);
+      undoToast.classList.remove("show");
+      if (!clearedHistory.length) return;
+      writeHistory([...loadHistory(), ...clearedHistory]);
+      clearedHistory = [];
+      if (document.querySelector("#historyList .history-item")) clearedRows.forEach(a => a.reverse());
+      else renderHistory();
     });
 
     // Initialize UI in persisted language
     setLanguage(currentLang, false);
+    document.querySelectorAll(".tabs, .lang-toggle").forEach(group => {
+      const watcher = new ResizeObserver(() => movePill(group));
+      group.querySelectorAll("button").forEach(b => watcher.observe(b));
+      movePill(group);
+      requestAnimationFrame(() => requestAnimationFrame(() => group.querySelector(".pill").classList.add("ready")));
+    });
 
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("./sw.js").catch(() => {});

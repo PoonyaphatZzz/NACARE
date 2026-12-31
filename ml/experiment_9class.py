@@ -183,15 +183,15 @@ def cv(arm, seed=42):
 
 def final(arm):
     sys.path.insert(0, str(Path(__file__).parent)); from export_onnx import NacareOnnxWrapper
-    cfg, size, side, bg = setup(arm); extra = cfg.pop("new2"); wide = cfg.pop("new4"); classes, fs, X, y, _, _, N, _ = dataset(side, cfg.pop("clean")); names = classes + ["Not_Custard_Apple"]
+    cfg, size, side, bg = setup(arm); extra = cfg.pop("new2"); wide = cfg.pop("new4"); classes, fs, X, y, _, _, N, _ = dataset(side, cfg.pop("clean")); neg = cfg.get("k", 9) == 9; names = classes + ["Not_Custard_Apple"] * neg
     W = ROOT / f"ml/weights_{arm}"; W.mkdir(exist_ok=True)
-    Xa, ya = torch.cat([X, N]), np.r_[y, np.full(len(N), NEG)]
+    Xa, ya = (torch.cat([X, N]), np.r_[y, np.full(len(N), NEG)]) if neg else (X, y)
     if extra: N2, L2 = load(new2("neg")[0], side), load(new2("leaf")[0], side); Xa, ya = torch.cat([Xa, N2, L2]), np.r_[ya, np.full(len(N2), NEG), np.full(len(L2), 4)]
     if wide: W4 = load(new4()[0], side); Xa, ya = torch.cat([Xa, W4]), np.r_[ya, np.full(len(W4), 4)]
     m = train(Xa, ya, **cfg, bg=(torch.cat([load_masks(fs), torch.zeros(len(ya) - len(y), 1, 256, 256, dtype=torch.uint8)]), N) if bg else None)
     C = centroids(predict(m, X, size)[1], y); m.cpu()
     torch.save({"arch": cfg.get("arch", "mobilenet_v3_large"), "image_size": size, "classes": names, "state_dict": m.state_dict()}, W / "nacare_cls.pt")
-    torch.onnx.export(NacareOnnxWrapper(m).eval(), torch.randn(1, 3, size, size), str(W / "nacare_cls.onnx"), input_names=["image"], output_names=["logits", "embedding"], dynamic_axes={"image": {0: "batch"}}, opset_version=17, dynamo=False)
+    torch.onnx.export(NacareOnnxWrapper(m).eval(), torch.randn(1, 3, size, size), str(W / "nacare_cls.onnx"), input_names=["image"], output_names=["logits", "embedding", "cams"], dynamic_axes={"image": {0: "batch"}}, opset_version=17, dynamo=False)
     (W / "class_names.json").write_text(json.dumps(names, ensure_ascii=False, indent=2))
     (W / "prototypes.json").write_text(json.dumps({"classes": classes, "threshold": 0.52, "prototypes": C.tolist()})); print("saved", W)
 

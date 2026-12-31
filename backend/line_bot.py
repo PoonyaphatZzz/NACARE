@@ -117,6 +117,14 @@ def build_guide_flex() -> dict[str, Any]:
 LABEL_ADVICE = "ผสมและเว้นระยะก่อนเก็บตามฉลากที่ขึ้นทะเบียน หรือถามเจ้าหน้าที่เกษตรใกล้บ้าน"
 
 
+PHOTO_WARNINGS = {
+    "dark": "ภาพมืดเกินไป ผลอาจคลาดเคลื่อน ลองถ่ายใหม่ในที่สว่างนะครับ",
+    "blurry": "ภาพเบลอเกินไป ผลอาจคลาดเคลื่อน ลองถือกล้องนิ่งๆ แตะโฟกัสที่แผล แล้วถ่ายใหม่นะครับ",
+}
+SIMILAR_FRUIT = {"Anthracnose", "Blank Canker", "Leaf spot on fruit"}
+SIMILAR_FRUIT_HINT = "แอนแทรคโนส แคงเคอร์ และจุดบนผล มีแผลคล้ายกันและ AI สับสนได้ ลองถ่ายแผลใกล้ๆ อีกภาพเพื่อเทียบผลนะครับ"
+
+
 def build_diagnosis_flex(disease: dict[str, Any], status: str | None = None, note: str | None = None, heatmap_url: str | None = None) -> dict[str, Any]:
     """Elder-friendly disease Flex card. `status` says how sure the scan was; omit it when no photo was scanned."""
     risk_sticker = RISK_BADGES.get(disease.get("risk", "med")) or disease.get("risk_label", "เฝ้าระวัง")

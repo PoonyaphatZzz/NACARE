@@ -22,6 +22,9 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 from pydantic import BaseModel
 
 from line_bot import (
+    PHOTO_WARNINGS,
+    SIMILAR_FRUIT,
+    SIMILAR_FRUIT_HINT,
     build_diagnosis_flex,
     build_diseases_carousel,
     build_guide_flex,
@@ -61,6 +64,16 @@ def preprocess_rgb(rgb: Image.Image) -> np.ndarray:
     arr = np.asarray(resized, dtype=np.float32) / 255.0
     arr = (arr - MEAN) / STD
     return np.transpose(arr, (2, 0, 1))[None, ...]
+
+
+def photo_issue(rgb: Image.Image) -> str | None:
+    """"dark" or "blurry" when the photo is too poor to trust, else None"""
+    # shortcut: cutoffs come from 960 dataset photos (1 false alarm) and synthetic blur/darkening, retune when real farmer photos exist
+    gray = np.asarray(ImageOps.contain(rgb, (256, 256)).convert("L"), dtype=float)
+    if gray.mean() < 45:
+        return "dark"
+    edges = gray[1:-1, 1:-1] * 4 - gray[:-2, 1:-1] - gray[2:, 1:-1] - gray[1:-1, :-2] - gray[1:-1, 2:]
+    return "blurry" if edges.size and edges.var() < 20 else None
 
 
 def softmax_np(logits: np.ndarray) -> np.ndarray:
@@ -237,6 +250,7 @@ def predict_local(image_bytes: bytes, lang: str = "th") -> dict[str, Any]:
         "low_confidence": top_conf < 65.0,
         "top_predictions": [{"disease_id": k, "confidence_pct": round(v, 2)} for k, v in ranked[:3]],
         "heatmap": render_heatmap(rgb, cam),
+        "photo_issue": photo_issue(rgb),
     }
 
 
@@ -416,6 +430,7 @@ async def predict_endpoint(file: UploadFile = File(...), lang: str = Form("th"))
                 "low_confidence": True,
                 "source": "gemini_fallback",
                 "note": g_note or fallback_note,
+                "photo_issue": local_res["photo_issue"],
                 "disease": None,
                 "top_predictions": local_res["top_predictions"],
             }
@@ -438,6 +453,7 @@ async def predict_endpoint(file: UploadFile = File(...), lang: str = Form("th"))
                 "low_confidence": True,
                 "source": "ood_gate",
                 "note": ood_note,
+                "photo_issue": local_res["photo_issue"],
                 "disease": None,
                 "top_predictions": local_res["top_predictions"],
             }
@@ -452,6 +468,7 @@ async def predict_endpoint(file: UploadFile = File(...), lang: str = Form("th"))
         "low_confidence": local_res["low_confidence"],
         "source": source,
         "note": note,
+        "photo_issue": local_res["photo_issue"],
         "disease": DISEASES[disease_id],
         "top_predictions": local_res["top_predictions"],
         "heatmap": f"data:image/jpeg;base64,{base64.b64encode(heatmap).decode()}" if heatmap else None,
@@ -604,8 +621,12 @@ async def line_webhook(request: Request):
                             status = f"⚠️ AI ไม่แน่ใจ อาจเป็น: {guesses}"
                             note = "ลองถ่ายใหม่ให้ใกล้และชัดขึ้น เห็นรอยผิดปกติเต็มภาพนะครับ"
 
+                    photo_warning = PHOTO_WARNINGS.get(local_res["photo_issue"])
+                    if replies and photo_warning:
+                        replies[0]["text"] = photo_warning
                     if not replies:
                         _set_line_session(session_id, d_id)
+                        note = "\n".join(filter(None, [photo_warning, note, SIMILAR_FRUIT_HINT if d_id in SIMILAR_FRUIT else None])) or None
                         heatmap_url = None
                         if local_res["heatmap"] and d_id == local_res["disease_id"] and base_url.startswith("https://"):
                             heatmap_url = f"{base_url}/api/heatmap/{store_line_heatmap(local_res['heatmap'])}.jpg"

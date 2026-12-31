@@ -315,6 +315,47 @@ def gemini_verify_image(image_bytes: bytes, lang: str = "th") -> dict[str, Any] 
         return None
 
 
+PLANT_CHECK_PROMPT = (
+    "What does this photo mainly show? Reply with JSON only: "
+    '{"subject": "short name", "custard_apple": "yes" or "no" or "unsure"}\n'
+    'Say "yes" for custard apple / sugar apple (Annona squamosa), atemoya and their hybrids: leaf, fruit, branch or whole tree, '
+    "including diseased, rotten, blackened or insect-covered parts.\n"
+    'Say "no" only if you can clearly see that it is something else, such as another plant species, soil, an object, a person or a place.\n'
+    'Say "unsure" if it could be custard apple but the photo is too close, blurry or damaged to tell.'
+)
+
+
+def gemini_plant_check(image_bytes: bytes) -> str | None:
+    """"yes", "no", "unsure", or None when Gemini cannot answer. Only "no" may turn a photo away."""
+    client = get_gemini_client()
+    if client is None:
+        return None
+    try:
+        from google.genai import types
+        # A small re-encoded copy is faster to send and carries no EXIF location
+        with Image.open(io.BytesIO(image_bytes)) as img:
+            small = ImageOps.exif_transpose(img).convert("RGB")
+        small.thumbnail((768, 768))
+        buf = io.BytesIO()
+        small.save(buf, "JPEG", quality=85)
+        resp = client.models.generate_content(
+            model="gemini-3.5-flash-lite",
+            contents=[types.Part.from_bytes(data=buf.getvalue(), mime_type="image/jpeg"), PLANT_CHECK_PROMPT],
+            config=types.GenerateContentConfig(
+                response_mime_type="application/json",
+                http_options=types.HttpOptions(timeout=10_000),  # milliseconds; every scan waits for this call
+            ),
+        )
+        data = json.loads(resp.text)
+        if isinstance(data, list) and data:
+            data = data[0]
+        answer = str(data.get("custard_apple")).strip().lower()
+        return answer if answer in ("yes", "no", "unsure") else None
+    except Exception as exc:
+        print(f"GEMINI_PLANT_CHECK_ERROR: {exc}", flush=True)
+        return None
+
+
 LABEL_ADVICE_TH = "เรื่องอัตราผสมและจำนวนวันหยุดพ่นก่อนเก็บ ให้ทำตามฉลากที่ขึ้นทะเบียนของยาที่ใช้ หรือถามเจ้าหน้าที่เกษตรใกล้บ้านครับ ตอนนี้ NaCare ยังไม่แสดงตัวเลขจนกว่าจะตรวจยืนยันแล้ว"
 LABEL_ADVICE_EN = "For mixing rates and days to wait before harvest, follow the registered label of your product or ask a local agriculture officer. NaCare is not showing these numbers until they are verified."
 DOSE_QUESTION_RE = re.compile(r"ลิตร|ผสม|อัตรา|เท่าไ|กี่|เก็บ|\d+ ?l\b|lit(er|re)|\bmix|\brate|dose|dosage|how much|how many|harvest|\bpick", re.I)

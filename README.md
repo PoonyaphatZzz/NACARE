@@ -8,7 +8,7 @@ app_file: app.py
 pinned: false
 ---
 
-# NACARE — ระบบตรวจวินิจฉัยโรคน้อยหน่า (Website + LINE Chatbot API)
+# NACARE — ระบบคัดกรองโรคน้อยหน่า (Website + LINE Chatbot API)
 - Website: `/web/`
 - LINE Webhook: `/webhook/line`
 - API Health: `/api/health`

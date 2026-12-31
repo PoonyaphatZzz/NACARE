@@ -1,5 +1,6 @@
 """NACARE Shared Backend API for Website, LINE Chatbot, and future Mobile App."""
 
+import base64
 import contextlib
 import io
 import json
@@ -14,7 +15,7 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import RedirectResponse
+from fastapi.responses import RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from PIL import Image, ImageOps, UnidentifiedImageError
 from pydantic import BaseModel
@@ -64,6 +65,33 @@ def preprocess_rgb(rgb: Image.Image) -> np.ndarray:
 def softmax_np(logits: np.ndarray) -> np.ndarray:
     e = np.exp(logits - np.max(logits))
     return e / e.sum()
+
+
+def render_heatmap(rgb: Image.Image, cam: np.ndarray) -> bytes | None:
+    """Blend a Grad-CAM map over the photo (red = most influence on the answer) as a small JPEG."""
+    if cam.max() <= 0:
+        return None
+    photo = rgb.copy()
+    photo.thumbnail((640, 640))
+    small = Image.fromarray((cam / cam.max() * 255).astype(np.uint8))
+    v = np.asarray(small.resize(photo.size, Image.Resampling.BICUBIC), dtype=np.float32) / 255
+    color = np.stack([np.clip(1.5 - np.abs(4 * v - c), 0, 1) for c in (3, 2, 1)], axis=-1) * 255
+    alpha = (0.65 * v)[..., None]
+    buf = io.BytesIO()
+    Image.fromarray((np.asarray(photo) * (1 - alpha) + color * alpha).astype(np.uint8)).save(buf, "JPEG", quality=85)
+    return buf.getvalue()
+
+
+# shortcut: LINE heatmaps live in memory (last 100, lost on restart), move to storage if old chat images must stay viewable
+LINE_HEATMAPS: dict[str, bytes] = {}
+
+
+def store_line_heatmap(jpeg: bytes) -> str:
+    key = uuid.uuid4().hex
+    LINE_HEATMAPS[key] = jpeg
+    while len(LINE_HEATMAPS) > 100:
+        LINE_HEATMAPS.pop(next(iter(LINE_HEATMAPS)))
+    return key
 
 
 def init_db() -> None:
@@ -171,7 +199,8 @@ def predict_local(image_bytes: bytes, lang: str = "th") -> dict[str, Any]:
     inp = preprocess_rgb(rgb)
     backend_kind, engine = MODEL
     if backend_kind == "onnx":
-        logits, emb = engine.run(["logits", "embedding"], {"image": inp})
+        logits, emb, cams = engine.run(["logits", "embedding", "cams"], {"image": inp})
+        cam = cams[0, int(logits[0].argmax())]
         probs = softmax_np(logits[0])
         ood_sim = float((emb @ PROTOTYPES.T).max()) if PROTOTYPES is not None else 1.0
     else:
@@ -187,6 +216,10 @@ def predict_local(image_bytes: bytes, lang: str = "th") -> dict[str, Any]:
             if PROTOTYPES is not None:
                 emb = F.normalize(pooled, dim=1).numpy()
                 ood_sim = float((emb @ PROTOTYPES.T).max())
+        feats.requires_grad_()
+        top_logit = engine.classifier(engine.avgpool(feats).flatten(1))[0].max()
+        grad, = torch.autograd.grad(top_logit, feats)
+        cam = torch.relu((grad.mean((2, 3), keepdim=True) * feats).sum(1))[0].detach().numpy()
 
     ranked = sorted(
         ((CLASS_NAMES[i], float(probs[i]) * 100.0) for i in range(len(CLASS_NAMES))),
@@ -202,6 +235,7 @@ def predict_local(image_bytes: bytes, lang: str = "th") -> dict[str, Any]:
         "confidence_pct": round(top_conf, 2),
         "low_confidence": top_conf < 65.0,
         "top_predictions": [{"disease_id": k, "confidence_pct": round(v, 2)} for k, v in ranked[:3]],
+        "heatmap": render_heatmap(rgb, cam),
     }
 
 
@@ -319,7 +353,7 @@ def answer_farmer_question(question: str, disease_id: str | None = None, lang: s
             if has_dose:
                 return f"For {name_en}: apply {drug_en} at {d['dose_per_20l']} {unit_en} per 20L of water, and stop spraying {pre_harvest_en} before harvest."
             return f"For {name_en}: {treatment_en}"
-        return "You can upload a photo of your custard apple leaf or fruit for diagnosis, or ask me about any disease and orchard care."
+        return "You can upload a photo of your custard apple leaf or fruit for screening, or ask me about any disease and orchard care."
 
     if d:
         has_dose = d.get("dose_per_20l", 0) > 0
@@ -419,16 +453,27 @@ async def predict_endpoint(file: UploadFile = File(...), lang: str = Form("th"))
                 "top_predictions": local_res["top_predictions"],
             }
 
+    # The heatmap and confidence belong to the local model's answer, so drop both when Gemini picked another disease
+    same_answer = disease_id == local_res["disease_id"]
+    heatmap = local_res["heatmap"] if same_answer else None
     return {
         "is_custard_apple": True,
         "disease_id": disease_id,
-        "confidence_pct": local_res["confidence_pct"],
+        "confidence_pct": local_res["confidence_pct"] if same_answer else None,
         "low_confidence": local_res["low_confidence"],
         "source": source,
         "note": note,
         "disease": DISEASES[disease_id],
         "top_predictions": local_res["top_predictions"],
+        "heatmap": f"data:image/jpeg;base64,{base64.b64encode(heatmap).decode()}" if heatmap else None,
     }
+
+
+@app.get("/api/heatmap/{key}.jpg")
+def heatmap_image(key: str):
+    if key not in LINE_HEATMAPS:
+        raise HTTPException(status_code=404, detail="Heatmap expired")
+    return Response(LINE_HEATMAPS[key], media_type="image/jpeg")
 
 
 class ChatRequest(BaseModel):
@@ -539,6 +584,8 @@ async def line_webhook(request: Request):
                     img_bytes = await fetch_line_image(msg["id"], token)
                     local_res = await run_in_threadpool(predict_local, img_bytes, "th")
                     d_id = local_res["disease_id"]
+                    conf = local_res["confidence_pct"]
+                    status = f"🔍 ความมั่นใจ {'มากกว่า 99' if conf > 99 else f'{conf:.1f}'}%"
                     note = None
                     if not local_res["is_custard_apple"] or local_res["low_confidence"]:
                         g_res = await run_in_threadpool(gemini_verify_image, img_bytes, "th")
@@ -550,6 +597,10 @@ async def line_webhook(request: Request):
                             })
                         elif g_res and g_res.get("disease_id") in DISEASES:
                             d_id = g_res["disease_id"]
+                            if d_id == local_res["disease_id"]:
+                                status += " · ตรวจซ้ำด้วย Gemini แล้ว"
+                            else:
+                                status = "🔍 ผลจากการตรวจซ้ำด้วย Gemini"
                             note = g_res.get("note_th")
                         elif not local_res["is_custard_apple"]:
                             replies.append({
@@ -558,11 +609,18 @@ async def line_webhook(request: Request):
                                 "quickReply": default_quick_reply(),
                             })
                         else:
-                            note = "ภาพอาจไม่ชัด 100% หากไม่แน่ใจลองถ่ายใกล้รอยโรคเพิ่มอีกมุมนะครับ"
+                            guesses = ", ".join(
+                                f"{DISEASES[p['disease_id']]['short_th']} {p['confidence_pct']:.0f}%" for p in local_res["top_predictions"]
+                            )
+                            status = f"⚠️ AI ไม่แน่ใจ อาจเป็น: {guesses}"
+                            note = "ลองถ่ายใหม่ให้ใกล้และชัดขึ้น เห็นรอยผิดปกติเต็มภาพนะครับ"
 
                     if not replies:
                         _set_line_session(session_id, d_id)
-                        replies.append(build_diagnosis_flex(DISEASES[d_id], local_res["confidence_pct"], note))
+                        heatmap_url = None
+                        if local_res["heatmap"] and d_id == local_res["disease_id"] and base_url.startswith("https://"):
+                            heatmap_url = f"{base_url}/api/heatmap/{store_line_heatmap(local_res['heatmap'])}.jpg"
+                        replies.append(build_diagnosis_flex(DISEASES[d_id], status, note, heatmap_url))
 
                 elif msg_type == "text":
                     text = (msg.get("text") or "").strip()
@@ -582,7 +640,7 @@ async def line_webhook(request: Request):
                         target = text.replace("วิธีรักษา ", "", 1).strip()
                         if target in DISEASES:
                             _set_line_session(session_id, target)
-                            replies.append(build_diagnosis_flex(DISEASES[target], 100.0))
+                            replies.append(build_diagnosis_flex(DISEASES[target]))
                     if not replies:
                         matched_id = next((k for k in DISEASES if k in text), None) or _get_line_session(session_id)
                         ans = await run_in_threadpool(answer_farmer_question, text, matched_id, "th")

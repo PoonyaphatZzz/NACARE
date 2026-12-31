@@ -215,7 +215,8 @@ def test_feedback():
 def test_line_builders_and_signature():
     guide = build_guide_flex()
     assert guide["type"] == "flex"
-    diag = build_diagnosis_flex(main.DISEASES["Anthracnose"], 95.5)
+    diag = build_diagnosis_flex(main.DISEASES["Anthracnose"])
+    assert "%" not in diag["altText"] and "ความมั่นใจ" not in str(diag)
     assert "แมนโคเซบ" in str(diag)
     for item in diag["quickReply"]["items"]:
         assert len(item["action"]["label"]) <= 20
@@ -224,3 +225,105 @@ def test_line_builders_and_signature():
     seasons_car = build_seasons_carousel(main.SEASONS, main.DISEASES)
     assert len(seasons_car["contents"]["contents"]) == 3
     assert verify_line_signature(b"{}", "bad-sig", "secret") is False
+
+
+MEALY = Path(__file__).resolve().parent.parent / "Dataset_Clean" / "Mealy Bug" / "MealyBug1.jpg"
+
+
+def test_predict_returns_heatmap():
+    data = client.post("/api/predict", files={"file": ("m.jpg", MEALY.read_bytes(), "image/jpeg")}).json()
+    raw = base64.b64decode(data["heatmap"].removeprefix("data:image/jpeg;base64,"))
+    with Image.open(io.BytesIO(raw)) as heat, Image.open(MEALY) as photo:
+        assert heat.format == "JPEG" and max(heat.size) <= 640
+        assert abs(heat.width / heat.height - photo.width / photo.height) < 0.02
+
+
+@pytest.mark.parametrize("gemini_id, has_heatmap", [("Mealy Bug", True), ("Anthracnose", False)])
+def test_heatmap_dropped_when_gemini_disagrees(monkeypatch, gemini_id, has_heatmap):
+    real = main.predict_local
+    monkeypatch.setattr(main, "predict_local", lambda b, lang="th": {**real(b, lang), "low_confidence": True})
+    monkeypatch.setattr(main, "gemini_verify_image", lambda _b, _l="th": {"is_custard_apple": True, "disease_id": gemini_id})
+    data = client.post("/api/predict", files={"file": ("m.jpg", MEALY.read_bytes(), "image/jpeg")}).json()
+    assert data["disease_id"] == gemini_id
+    assert bool(data["heatmap"]) is has_heatmap
+    assert (data["confidence_pct"] is not None) is has_heatmap
+
+
+@pytest.mark.parametrize("proto, has_heatmap", [("https", True), ("http", False)])
+def test_line_image_reply_has_heatmap(monkeypatch, proto, has_heatmap):
+    monkeypatch.setenv("LINE_CHANNEL_SECRET", "test-line-secret")
+    monkeypatch.setenv("LINE_CHANNEL_ACCESS_TOKEN", "test-token")
+    monkeypatch.setattr(main, "LINE_HEATMAPS", {})
+    sent: list[dict] = []
+
+    async def fake_fetch(_id, _token):
+        return MEALY.read_bytes()
+
+    async def fake_reply(_reply_token, messages, _access_token):
+        sent.extend(messages)
+
+    monkeypatch.setattr(main, "fetch_line_image", fake_fetch)
+    monkeypatch.setattr(main, "reply_line_messages", fake_reply)
+    payload = json.dumps({"events": [{"type": "message", "replyToken": "t", "source": {"userId": "u1"}, "message": {"type": "image", "id": "1"}}]}).encode()
+    sig = base64.b64encode(hmac.new(b"test-line-secret", payload, hashlib.sha256).digest()).decode()
+    client.post("/webhook/line", content=payload, headers={"x-line-signature": sig, "x-forwarded-proto": proto})
+    images = [c for c in sent[0]["contents"]["body"]["contents"] if c["type"] == "image"]
+    assert bool(images) is has_heatmap
+    if has_heatmap:
+        assert images[0]["url"].startswith("https://")
+        res = client.get(images[0]["url"].removeprefix("https://testserver"))
+        assert res.status_code == 200 and res.headers["content-type"] == "image/jpeg"
+
+
+def test_line_heatmap_store_is_bounded(monkeypatch):
+    monkeypatch.setattr(main, "LINE_HEATMAPS", {})
+    first = main.store_line_heatmap(b"x")
+    for _ in range(100):
+        main.store_line_heatmap(b"y")
+    assert len(main.LINE_HEATMAPS) == 100
+    assert client.get(f"/api/heatmap/{first}.jpg").status_code == 404
+
+
+def _line_reply(monkeypatch, message):
+    monkeypatch.setenv("LINE_CHANNEL_SECRET", "test-line-secret")
+    monkeypatch.setenv("LINE_CHANNEL_ACCESS_TOKEN", "test-token")
+    sent: list[dict] = []
+
+    async def fake_fetch(_id, _token):
+        return MEALY.read_bytes()
+
+    async def fake_reply(_reply_token, messages, _access_token):
+        sent.extend(messages)
+
+    monkeypatch.setattr(main, "fetch_line_image", fake_fetch)
+    monkeypatch.setattr(main, "reply_line_messages", fake_reply)
+    payload = json.dumps({"events": [{"type": "message", "replyToken": "t", "source": {"userId": "u1"}, "message": message}]}).encode()
+    sig = base64.b64encode(hmac.new(b"test-line-secret", payload, hashlib.sha256).digest()).decode()
+    client.post("/webhook/line", content=payload, headers={"x-line-signature": sig})
+    return json.dumps(sent, ensure_ascii=False)
+
+
+def test_line_treatment_button_shows_no_confidence(monkeypatch):
+    reply = _line_reply(monkeypatch, {"type": "text", "text": "วิธีรักษา Mealy Bug"})
+    assert "เพลี้ยแป้ง" in reply and "ความมั่นใจ" not in reply and "100%" not in reply
+
+
+@pytest.mark.parametrize("gemini_id, expected, unexpected", [
+    ("Mealy Bug", "ตรวจซ้ำด้วย Gemini แล้ว", "AI ไม่แน่ใจ"),
+    ("Anthracnose", "ผลจากการตรวจซ้ำด้วย Gemini", "ความมั่นใจ"),
+    (None, "AI ไม่แน่ใจ", "Gemini"),
+])
+def test_line_status_when_model_is_unsure(monkeypatch, gemini_id, expected, unexpected):
+    real = main.predict_local
+    monkeypatch.setattr(main, "predict_local", lambda b, lang="th": {**real(b, lang), "low_confidence": True})
+    monkeypatch.setattr(main, "gemini_verify_image", lambda _b, _l="th": gemini_id and {"is_custard_apple": True, "disease_id": gemini_id})
+    reply = _line_reply(monkeypatch, {"type": "image", "id": "1"})
+    assert expected in reply and unexpected not in reply
+
+
+@pytest.mark.parametrize("conf, expected", [(99.99, "ความมั่นใจ มากกว่า 99%"), (87.26, "ความมั่นใจ 87.3%")])
+def test_line_never_shows_100_percent(monkeypatch, conf, expected):
+    real = main.predict_local
+    monkeypatch.setattr(main, "predict_local", lambda b, lang="th": {**real(b, lang), "confidence_pct": conf})
+    reply = _line_reply(monkeypatch, {"type": "image", "id": "1"})
+    assert expected in reply and "100" not in reply.split("ความมั่นใจ")[1][:20]

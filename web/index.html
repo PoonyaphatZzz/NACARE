@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#1B4332" />
-  <title>NACARE — ตรวจวินิจฉัยโรคน้อยหน่า</title>
+  <title>NACARE — คัดกรองโรคน้อยหน่า</title>
   <link rel="icon" type="image/png" href="./logo.png" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" href="./logo.png" />
@@ -988,7 +988,7 @@
         </div>
 
         <div class="sample-section">
-          <span class="sample-label" data-i18n="sampleLabel">ลองกดดูจากภาพตัวอย่างจริงใน Dataset_Clean:</span>
+          <span class="sample-label" data-i18n="sampleLabel">ลองกดดูจากภาพตัวอย่าง:</span>
           <div class="sample-row">
             <button type="button" class="btn-outline" data-sample="Anthracnose">แอนแทรคโนส</button>
             <button type="button" class="btn-outline" data-sample="Mealy Bug">เพลี้ยแป้ง</button>
@@ -1004,6 +1004,10 @@
         <div class="result-grid">
           <div class="result-media">
             <img id="resImg" class="preview-img" alt="ภาพน้อยหน่าที่ตรวจ" />
+            <div id="heatRow" style="display:none; margin-top:9px;">
+              <button type="button" class="btn-outline" id="heatBtn" aria-pressed="false"></button>
+              <p id="heatNote" class="muted" style="display:none; margin:6px 0 0; font-size:0.82rem;" data-i18n="heatNote"></p>
+            </div>
             <div class="feedback-inline" id="feedbackRow">
               <span data-i18n="fbPrompt">ผลตรวจนี้:</span>
               <button type="button" class="link-muted" id="fbYes" data-i18n="fbYes">ผลตรวจตรง</button>
@@ -1014,12 +1018,18 @@
           </div>
 
           <div class="result-body">
+            <div id="unsureBox" role="status" style="display:none; margin-bottom:12px; padding:12px 14px; border-radius:12px; background:var(--warn-soft);">
+              <strong data-i18n="unsureTitle" style="color:var(--warn);"></strong>
+              <ol id="unsureList" style="margin:6px 0; padding-left:22px;"></ol>
+              <p data-i18n="unsureTip" style="margin:0 0 10px; font-size:0.88rem;"></p>
+              <button type="button" class="btn-outline" id="unsureRetake" data-i18n="unsureRetake"></button>
+            </div>
             <span id="resBadge" class="badge"></span>
             <h2 id="resTitle" class="result-title"></h2>
-            <div class="conf-row">
+            <div class="conf-row" id="confRow">
               <span id="resConfText"></span>
             </div>
-            <div class="conf-bar"><div id="resConfBar" class="conf-fill"></div></div>
+            <div class="conf-bar" id="confBarWrap"><div id="resConfBar" class="conf-fill"></div></div>
 
             <div class="info-grid">
               <div class="info-block">
@@ -1110,7 +1120,7 @@
   <script>
     const I18N = {
       th: {
-        pageTitle: "NACARE — ตรวจวินิจฉัยโรคน้อยหน่า",
+        pageTitle: "NACARE — คัดกรองโรคน้อยหน่า",
         statusReady: "ระบบ AI ตรวจโรคน้อยหน่าพร้อมใช้งาน · โมเดล 8 คลาส",
         statusAnalyzing: "กำลังวิเคราะห์ภาพด้วยโมเดล AI...",
         statusOffline: "เชื่อมต่อเซิร์ฟเวอร์ AI ไม่ได้ — แสดงผลตัวอย่างแทน",
@@ -1124,7 +1134,7 @@
         uploadTitle: "เลือกภาพใบหรือผลน้อยหน่าที่ต้องการตรวจ",
         uploadSub: "รองรับไฟล์ JPG, PNG หรือถ่ายจากกล้องมือถือได้ทันที",
         pickBtn: "ถ่ายรูป / เลือกรูปจากเครื่อง",
-        sampleLabel: "ลองกดดูจากภาพตัวอย่างจริงใน Dataset_Clean:",
+        sampleLabel: "ลองกดดูจากภาพตัวอย่าง:",
         samples: {
           "Anthracnose": "แอนแทรคโนส",
           "Mealy Bug": "เพลี้ยแป้ง",
@@ -1138,6 +1148,15 @@
         fbSavedYes: "บันทึกแล้ว (ผลตรวจตรง) — ขอบคุณครับ",
         fbSavedNo: "บันทึกแล้ว (ไม่ตรง) — ขอบคุณครับ",
         confLabel: "ความมั่นใจของโมเดล:",
+        over99: "มากกว่า 99%",
+        geminiChecked: "ตรวจซ้ำด้วย Gemini แล้ว",
+        geminiResult: "ผลจากการตรวจซ้ำด้วย Gemini",
+        unsureTitle: "AI ไม่แน่ใจ อาจเป็นอย่างใดอย่างหนึ่งนี้",
+        unsureTip: "ลองถ่ายใหม่ให้ใกล้และชัดขึ้น เห็นรอยผิดปกติเต็มภาพ และอย่าเพิ่งพ่นยาจากผลนี้",
+        unsureRetake: "ถ่ายใหม่",
+        heatShow: "ดูจุดที่ AI มอง",
+        heatHide: "กลับไปดูรูปเดิม",
+        heatNote: "สีแดงคือจุดที่มีผลต่อคำตอบของ AI มากที่สุด ไม่ใช่ตำแหน่งแผลที่ยืนยันแล้ว",
         lblSymptoms: "อาการสังเกต",
         lblPrevention: "สาเหตุและการป้องกัน",
         lblTreatment: "แนวทางใช้ยา / สารชีวภัณฑ์",
@@ -1182,8 +1201,8 @@
         chatFallback: (name, treatment) => `สำหรับ ${name}: ${treatment}`
       },
       en: {
-        pageTitle: "NACARE — Custard Apple Disease Diagnosis",
-        statusReady: "Custard Apple AI Diagnosis Ready · 8-Class Model",
+        pageTitle: "NACARE — Custard Apple Disease Screening",
+        statusReady: "Custard Apple AI Screening Ready · 8-Class Model",
         statusAnalyzing: "Analyzing image with AI model...",
         statusOffline: "Unable to reach AI server — please check your connection and try again.",
         brandSub: "Custard Apple Disease Assistant",
@@ -1191,7 +1210,7 @@
         tabDiseases: "Disease Guide",
         tabHistory: "History",
         scanTag: "Field-Ready · No Login Required",
-        scanTitle: "Diagnose Custard Apple Diseases from Photos",
+        scanTitle: "Screen Custard Apple Diseases from Photos",
         scanDesc: "Take or upload a photo of a leaf or fruit to check symptoms, prevention tips, and spray mixing rates.",
         uploadTitle: "Choose a custard apple leaf or fruit photo",
         uploadSub: "Supports JPG, PNG or instant mobile camera capture",
@@ -1210,6 +1229,15 @@
         fbSavedYes: "Feedback saved (Accurate) — thank you!",
         fbSavedNo: "Feedback saved (Inaccurate) — thank you!",
         confLabel: "Model confidence:",
+        over99: "over 99%",
+        geminiChecked: "double-checked by Gemini",
+        geminiResult: "Result from a Gemini re-check",
+        unsureTitle: "The AI is not sure. It could be one of these",
+        unsureTip: "Retake the photo closer and sharper, with the damage filling the frame. Do not spray based on this result yet.",
+        unsureRetake: "Retake photo",
+        heatShow: "See where the AI looked",
+        heatHide: "Back to the photo",
+        heatNote: "Red marks what influenced the AI's answer most. It is not a confirmed lesion location.",
         lblSymptoms: "Symptoms",
         lblPrevention: "Cause & Prevention",
         lblTreatment: "Treatment (Fungicide / Bio-control)",
@@ -1228,7 +1256,7 @@
         chatPlaceholder: "Type a follow-up question...",
         chatSend: "Send",
         typingLabel: "Typing reply",
-        linePrefix: "Or diagnose via LINE:",
+        linePrefix: "Or screen via LINE:",
         lineLink: "Add LINE NACARE (@528anfcd)",
         guideTag: "Orchard Reference Guide",
         guideTitle: "Custard Apple Disease Encyclopedia",
@@ -1242,7 +1270,7 @@
         seasonTitle: "Seasonal Disease Risks",
         seasonDesc: "Stay ahead of common outbreaks each season with targeted prevention.",
         histTag: "Saved Locally",
-        histTitle: "Diagnosis History",
+        histTitle: "Scan History",
         histDesc: "Revisit past scans, symptoms, and spray calculations anytime.",
         clearHist: "Clear All History",
         histEmpty: 'No scan history yet — try a sample photo in the "Scan" tab.',
@@ -1259,7 +1287,6 @@
       "Anthracnose": {
         part: "fruit",
         risk: "high",
-        conf: 92,
         img: "../Dataset_Clean/Anthracnose/Anthracnose1.jpg",
         dosePer20L: 30,
         th: {
@@ -1286,7 +1313,6 @@
       "Blank Canker": {
         part: "fruit",
         risk: "med",
-        conf: 89,
         img: "../Dataset_Clean/Blank Canker/BlankCanker1.jpg",
         dosePer20L: 40,
         th: {
@@ -1313,7 +1339,6 @@
       "Diplodia Rot": {
         part: "fruit",
         risk: "high",
-        conf: 91,
         img: "../Dataset_Clean/Diplodia Rot/DiplodiaRot1.jpg",
         dosePer20L: 20,
         th: {
@@ -1340,7 +1365,6 @@
       "Leaf spot on Leaves": {
         part: "leaf",
         risk: "med",
-        conf: 88,
         img: "../Dataset_Clean/Leaf spot on Leaves/LeafspotLeaf1.jpg",
         dosePer20L: 30,
         th: {
@@ -1367,7 +1391,6 @@
       "Leaf spot on fruit": {
         part: "fruit",
         risk: "med",
-        conf: 86,
         img: "../Dataset_Clean/Leaf spot on fruit/Leafspotfruit1.jpg",
         dosePer20L: 15,
         th: {
@@ -1394,7 +1417,6 @@
       "Mealy Bug": {
         part: "fruit",
         risk: "high",
-        conf: 95,
         img: "../Dataset_Clean/Mealy Bug/MealyBug1.jpg",
         dosePer20L: 40,
         th: {
@@ -1421,7 +1443,6 @@
       "Healthy_Fruit": {
         part: "healthy",
         risk: "ok",
-        conf: 96,
         img: "../Dataset_Clean/Healthy_Fruit/custardapple_005_jpg.rf.o646K2CmFJAtvyNPsMKR.jpg",
         dosePer20L: 0,
         th: {
@@ -1448,7 +1469,6 @@
       "Healthy_Leaves": {
         part: "healthy",
         risk: "ok",
-        conf: 94,
         img: "../Dataset_Clean/Healthy_Leaves/IMG20241123163235.jpg",
         dosePer20L: 0,
         th: {
@@ -1515,6 +1535,8 @@
     let currentKey = null;
     let currentConf = undefined;
     let currentExtraNote = undefined;
+    let currentGemini = false;
+    let currentTop = null; // top guesses, set only when the AI was not sure
     let currentFeedback = null; // null | true | false
     let currentPartFilter = "all";
     let statusState = "ready"; // "ready" | "analyzing" | "offline"
@@ -1526,6 +1548,11 @@
 
     function t() {
       return I18N[currentLang];
+    }
+
+    // Never print a rounded-up "100%"
+    function formatConf(conf) {
+      return conf > 99 ? t().over99 : `${conf}%`;
     }
 
     function getDiseaseText(key) {
@@ -1708,7 +1735,11 @@
           showScanError(data.note || t().notCustardApple);
           return;
         }
-        showResult(data.disease_id, previewUrl, data.confidence_pct, data.note);
+        showResult(data.disease_id, previewUrl, data.confidence_pct, data.note, {
+          heatmap: data.heatmap,
+          gemini: data.source === "gemini_fallback",
+          top: data.low_confidence && data.source === "local_model" ? data.top_predictions : null,
+        });
       } catch (err) {
         if (err && err.name === "AbortError") return;
         if (reqId !== predictReqId) return;
@@ -1756,15 +1787,29 @@
       if (!currentKey) return;
       const d = DISEASES[currentKey];
       const dt = getDiseaseText(currentKey);
-      const conf = currentConf !== undefined ? Math.round(currentConf * 10) / 10 : d.conf;
+      const hasConf = typeof currentConf === "number";
+      const conf = hasConf ? Math.round(currentConf * 10) / 10 : 0;
 
       const badge = document.getElementById("resBadge");
       badge.textContent = dt.riskLabel;
       badge.className = "badge " + (d.risk === "high" ? "badge-high" : d.risk === "med" ? "badge-med" : "badge-ok");
 
       document.getElementById("resTitle").textContent = dt.name;
-      document.getElementById("resConfText").textContent =
-        `${t().confLabel} ${conf}%` + (currentExtraNote ? ` · ${currentExtraNote}` : "");
+      const confText = [
+        hasConf && `${t().confLabel} ${formatConf(conf)}`,
+        currentGemini && (hasConf ? t().geminiChecked : t().geminiResult),
+        currentExtraNote,
+      ].filter(Boolean).join(" · ");
+      document.getElementById("resConfText").textContent = confText;
+      document.getElementById("confRow").style.display = confText ? "" : "none";
+      document.getElementById("confBarWrap").style.display = hasConf ? "" : "none";
+
+      document.getElementById("unsureBox").style.display = currentTop ? "block" : "none";
+      document.getElementById("unsureList").replaceChildren(...(currentTop || []).filter(p => DISEASES[p.disease_id]).map(p => {
+        const li = document.createElement("li");
+        li.textContent = `${getDiseaseText(p.disease_id).name} ${Math.round(p.confidence_pct)}%`;
+        return li;
+      }));
 
       const confBar = document.getElementById("resConfBar");
       const targetWidth = `${Math.min(100, conf)}%`;
@@ -1779,6 +1824,7 @@
         confBar.style.width = targetWidth;
       }
 
+      document.getElementById("heatBtn").textContent = heatOn ? t().heatHide : t().heatShow;
       document.getElementById("resSymptoms").textContent = dt.symptoms;
       document.getElementById("resPrevention").textContent = dt.prevention;
       document.getElementById("resTreatment").textContent = dt.treatment;
@@ -1798,21 +1844,40 @@
       }
     }
 
+    let currentImg = "", currentHeatmap = null, heatOn = false;
+    function refreshHeatmap() {
+      document.getElementById("resImg").src = heatOn ? currentHeatmap : currentImg;
+      document.getElementById("heatRow").style.display = currentHeatmap ? "block" : "none";
+      document.getElementById("heatNote").style.display = heatOn ? "block" : "none";
+      const btn = document.getElementById("heatBtn");
+      btn.textContent = heatOn ? t().heatHide : t().heatShow;
+      btn.setAttribute("aria-pressed", String(heatOn));
+    }
+    document.getElementById("unsureRetake").addEventListener("click", () => fileInput.click());
+    document.getElementById("heatBtn").addEventListener("click", () => {
+      heatOn = !heatOn;
+      refreshHeatmap();
+    });
+
     function showResult(key, imgSrc, customConf, extraNote, opts = {}) {
       const shouldSave = opts.saveToHistory !== false;
       currentKey = key;
       currentConf = customConf;
       currentExtraNote = extraNote;
+      currentGemini = Boolean(opts.gemini);
+      currentTop = opts.top || null;
       currentFeedback = null;
-      const d = DISEASES[key];
       const dt = getDiseaseText(key);
-      const conf = customConf !== undefined ? Math.round(customConf * 10) / 10 : d.conf;
+      const conf = typeof customConf === "number" ? Math.round(customConf * 10) / 10 : null;
       const resultCard = document.getElementById("resultCard");
       resultCard.style.display = "block";
       resultCard.classList.remove("reveal");
       void resultCard.offsetWidth;
       resultCard.classList.add("reveal");
-      document.getElementById("resImg").src = imgSrc;
+      currentImg = imgSrc;
+      currentHeatmap = opts.heatmap || null;
+      heatOn = false;
+      refreshHeatmap();
 
       document.getElementById("fbYes").classList.remove("picked");
       document.getElementById("fbNo").classList.remove("picked");
@@ -1822,7 +1887,7 @@
 
       refreshActiveResult(true);
       if (shouldSave) {
-        saveHistory(key, dt.name, conf, imgSrc);
+        saveHistory(key, dt.name, conf, imgSrc, currentGemini, currentTop);
       }
       resultCard.scrollIntoView({ behavior: "smooth", block: "start" });
     }
@@ -2105,10 +2170,10 @@
         img.src = src;
       });
     }
-    async function saveHistory(key, title, conf, img) {
+    async function saveHistory(key, title, conf, img, gemini, top) {
       const thumb = await makeThumbnailDataUrl(img, 160);
       const list = loadHistory();
-      list.unshift({ key, title, conf, img: thumb, timestamp: Date.now() });
+      list.unshift({ key, title, conf, gemini, top, img: thumb, timestamp: Date.now() });
       writeHistory(list);
     }
     function formatHistoryTime(item) {
@@ -2170,7 +2235,10 @@
         const sub = document.createElement("div");
         sub.className = "muted";
         const timeStr = formatHistoryTime(item);
-        sub.textContent = `${t().histConf} ${item.conf}%${timeStr ? ` · ${timeStr}` : ""}`;
+        sub.textContent = [
+          typeof item.conf === "number" ? `${t().histConf} ${formatConf(item.conf)}` : item.gemini && t().geminiResult,
+          timeStr,
+        ].filter(Boolean).join(" · ");
 
         meta.append(strong, sub);
         left.append(thumb, meta);
@@ -2204,7 +2272,7 @@
         ? entry.img
         : DISEASES[key].img;
       const conf = isObj && typeof entry.conf === "number" ? entry.conf : undefined;
-      showResult(key, imgSrc, conf, undefined, { saveToHistory: false });
+      showResult(key, imgSrc, conf, undefined, { saveToHistory: false, gemini: isObj && entry.gemini, top: isObj && Array.isArray(entry.top) ? entry.top : null });
     }
     window.openFromHistory = openFromHistory;
     document.getElementById("clearHistoryBtn").addEventListener("click", () => {

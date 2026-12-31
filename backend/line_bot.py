@@ -113,8 +113,8 @@ def build_guide_flex() -> dict[str, Any]:
     }
 
 
-def build_diagnosis_flex(disease: dict[str, Any], confidence_pct: float, note: str | None = None) -> dict[str, Any]:
-    """Elder-friendly diagnosis Flex card with risk sticker, Thai+English name, and spoon dosage."""
+def build_diagnosis_flex(disease: dict[str, Any], status: str | None = None, note: str | None = None, heatmap_url: str | None = None) -> dict[str, Any]:
+    """Elder-friendly disease Flex card. `status` says how sure the scan was; omit it when no photo was scanned."""
     risk_sticker = RISK_BADGES.get(disease.get("risk", "med")) or disease.get("risk_label", "เฝ้าระวัง")
     part_sticker = PART_LABELS.get(disease.get("part", "fruit"), "")
 
@@ -130,7 +130,16 @@ def build_diagnosis_flex(disease: dict[str, Any], confidence_pct: float, note: s
         body_contents.append({"type": "text", "text": part_sticker, "size": "sm", "color": "#2D6A4F", "weight": "bold"})
     body_contents.extend([
         {"type": "text", "text": disease["th"], "weight": "bold", "size": "xl", "color": "#1B241E", "wrap": True},
-        {"type": "text", "text": f"🔍 ความมั่นใจ {confidence_pct:.1f}%", "size": "sm", "color": "#5C665F"},
+    ])
+    if status:
+        body_contents.append({"type": "text", "text": status, "size": "sm", "color": "#5C665F", "wrap": True})
+    if heatmap_url:
+        body_contents.extend([
+            {"type": "text", "text": "🌡️ จุดที่ AI มอง", "weight": "bold", "size": "md", "color": "#1B4332", "margin": "md"},
+            {"type": "image", "url": heatmap_url, "size": "full", "aspectRatio": "1:1", "aspectMode": "fit", "action": {"type": "uri", "label": "ดูภาพใหญ่", "uri": heatmap_url}},
+            {"type": "text", "text": "สีแดงคือจุดที่มีผลต่อคำตอบของ AI มากที่สุด ไม่ใช่ตำแหน่งแผลที่ยืนยันแล้ว", "size": "xs", "color": "#5C665F", "wrap": True},
+        ])
+    body_contents.extend([
         {
             "type": "box",
             "layout": "vertical",
@@ -140,7 +149,7 @@ def build_diagnosis_flex(disease: dict[str, Any], confidence_pct: float, note: s
             "margin": "md",
             "spacing": "xs",
             "contents": [
-                {"type": "text", "text": "👁️ อาการที่เห็น", "weight": "bold", "size": "md", "color": "#1B4332"},
+                {"type": "text", "text": "👁️ อาการของโรคนี้", "weight": "bold", "size": "md", "color": "#1B4332"},
                 {"type": "text", "text": disease["symptoms"], "size": "md", "color": "#222222", "wrap": True},
             ],
         },
@@ -174,7 +183,7 @@ def build_diagnosis_flex(disease: dict[str, Any], confidence_pct: float, note: s
 
     return {
         "type": "flex",
-        "altText": f"{risk_sticker} | {disease['th']} ({confidence_pct:.0f}%)",
+        "altText": f"{risk_sticker} | {disease['th']}",
         "contents": {
             "type": "bubble",
             "size": "mega",

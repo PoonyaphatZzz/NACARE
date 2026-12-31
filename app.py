@@ -22,7 +22,7 @@ def warmup():
 
 
 with gr.Blocks(title="NACARE") as demo:
-    gr.Markdown("# 🍏 NACARE — ระบบตรวจวินิจฉัยโรคน้อยหน่า\nเปิดหน้าเว็บหลักได้ที่ [/web/](/web/)")
+    gr.Markdown("# 🍏 NACARE — ระบบคัดกรองโรคน้อยหน่า\nเปิดหน้าเว็บหลักได้ที่ [/web/](/web/)")
     btn = gr.Button("Check AI Status")
     out = gr.Textbox(label="Status")
     btn.click(fn=warmup, outputs=out)

@@ -27,7 +27,13 @@ class NacareOnnxWrapper(nn.Module):
         pooled = self.avgpool(feats).flatten(1)
         logits = self.classifier(pooled)
         emb = F.normalize(pooled, dim=1)
-        return logits, emb
+        # Grad-CAM ของทุกคลาส: เขียนอนุพันธ์ของ Linear-Hardswish-Linear ตรงๆ เพราะ ONNX Runtime ไม่มี autograd
+        fc1, fc2 = self.classifier[0], self.classifier[3]
+        h = fc1(pooled)
+        slope = torch.where(h <= -3, 0.0, torch.where(h >= 3, 1.0, h / 3 + 0.5))
+        grads = (fc2.weight * slope.unsqueeze(1)) @ fc1.weight
+        cams = torch.relu((grads @ feats.flatten(2)).unflatten(2, (7, 7)))
+        return logits, emb, cams
 
 
 def main():
@@ -45,7 +51,7 @@ def main():
         dummy,
         str(ONNX_PATH),
         input_names=["image"],
-        output_names=["logits", "embedding"],
+        output_names=["logits", "embedding", "cams"],
         dynamic_axes={"image": {0: "batch"}},
         opset_version=17,
         dynamo=False,

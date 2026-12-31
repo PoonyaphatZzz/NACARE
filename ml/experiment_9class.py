@@ -1,10 +1,10 @@
 """โมเดลทดลอง 9 คลาส (8 คลาสเดิม + Not_Custard_Apple) ไม่เขียนทับ ml/weights
 
-  cv OUT.npz    5-fold: ภาพถ่ายต่อเนื่องอยู่ฝั่งเดียวกัน และแต่ละ fold กันแหล่ง "ไม่ใช่น้อยหน่า" ไว้ทั้งแหล่ง
-                เทียบ 3 แบบ: base8 = 8 คลาสเดิม, neg9 = 9 คลาส, neg9aug = 9 คลาส + augmentation แรงขึ้น
-  final ARM     เทรนด้วยภาพทั้งหมด -> ml/weights_9class/
+  cv ARM [SEED]   5-fold -> ml/results/cv_ARM_sSEED.npz บันทึกทุก fold และรันต่อจากที่ค้างได้
+                  ภาพถ่ายต่อเนื่องอยู่ฝั่งเดียวกัน และแต่ละ fold กันแหล่ง "ไม่ใช่น้อยหน่า" ไว้ทั้งแหล่ง
+  final ARM       เทรนด้วยภาพทั้งหมด -> ml/weights_ARM/
 """
-import re, sys, time
+import json, os, re, sys, time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -19,8 +19,9 @@ ROOT = Path(__file__).resolve().parent.parent
 NEW = ROOT / "Dataset_New"
 NEG_SOURCES = ["Zenodo_FieldVitis", "Zenodo_GuavaPsyllid", "Mendeley_SoursopBD", "Mendeley_Soil", "Kaggle_IntelScenes"]
 NEG, EPOCHS, BATCH, BLOCKS, GAP, DUP = 8, 10, 32, 20, 3, 0.90
+ARMS = {"base8": {"k": 8}, "neg9": {}, "neg9aug": {"strong": True}, "res320": {"size": 320}, "effb0": {"arch": "efficientnet_b0"}, "bgswap": {"bg": True}}
 EXT = {".jpg", ".jpeg", ".png", ".webp"}
-dev = "mps" if torch.backends.mps.is_available() else "cpu"
+dev = "cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu"
 MEAN = torch.tensor([.485, .456, .406], device=dev).view(1, 3, 1, 1)
 STD = torch.tensor([.229, .224, .225], device=dev).view(1, 3, 1, 1)
 
@@ -33,21 +34,21 @@ def images(d):
     return sorted((p for p in d.iterdir() if p.suffix.lower() in EXT), key=natural)
 
 
-def load(paths):
+def load(paths, side=256):
     def one(p):
         with Image.open(p) as im:
-            return np.asarray(ImageOps.exif_transpose(im).convert("RGB").resize((256, 256), Image.BILINEAR))
+            return np.asarray(ImageOps.exif_transpose(im).convert("RGB").resize((side, side), Image.BILINEAR))
     with ThreadPoolExecutor(8) as e:
         return torch.from_numpy(np.stack(list(e.map(one, paths)))).permute(0, 3, 1, 2)
 
 
-def augment(x, strong):
+def augment(x, strong, size):
     """RandomResizedCrop + flip + rotation + color jitter แยกรายภาพ ทำบน GPU"""
     n = len(x); u = lambda a, b: torch.rand(n, device=dev) * (b - a) + a
     s = u(.35 if strong else .75, 1).sqrt(); r = u(-.14, .14).exp() if strong else torch.ones(n, device=dev)
     sx, sy = (s * r).clamp(max=1), (s / r).clamp(max=1); t = u(-15, 15) * torch.pi / 180; f = torch.where(u(0, 1) < .5, -1., 1.)
     th = torch.stack([torch.stack([f * sx * t.cos(), -sy * t.sin(), u(-1, 1) * (1 - sx)], 1), torch.stack([f * sx * t.sin(), sy * t.cos(), u(-1, 1) * (1 - sy)], 1)], 1)
-    x = F.grid_sample(x, F.affine_grid(th, (n, 3, 224, 224), align_corners=False), mode="bilinear", padding_mode="zeros", align_corners=False)
+    x = F.grid_sample(x, F.affine_grid(th, (n, 3, size, size), align_corners=False), mode="bilinear", padding_mode="zeros", align_corners=False)
     v = lambda a: u(-a, a).view(-1, 1, 1, 1); b, c, q = (.4, .4, .4) if strong else (.2, .2, .15)
     x = (x * (1 + v(b))).clamp(0, 1); m = x.mean((1, 2, 3), keepdim=True); x = (m + (x - m) * (1 + v(c))).clamp(0, 1)
     g = x.mean(1, keepdim=True); x = (g + (x - g) * (1 + v(q))).clamp(0, 1)
@@ -60,24 +61,33 @@ def forward(m, x):
     return m.classifier(e), F.normalize(e, dim=1)
 
 
-def train(X, y, k, strong=False, seed=42):
+def swap_background(x, masks, bank):
+    """ครึ่งหนึ่งของภาพน้อยหน่าได้ฉากหลังจากภาพ "ไม่ใช่น้อยหน่า" ฝั่งเทรน; mask ว่าง = ไม่เปลี่ยน"""
+    m = masks.to(dev).float() / 255; use = (m.mean((1, 2, 3)) > 0) & (torch.rand(len(x), device=dev) < .5)
+    bg = bank[torch.randint(len(bank), (len(x),))].to(dev).float() / 255
+    return torch.where(use.view(-1, 1, 1, 1), x * m + bg * (1 - m), x)
+
+
+def train(X, y, k=9, strong=False, size=224, arch="mobilenet_v3_large", bg=None, seed=42):
+    """bg = (masks ของทุกภาพใน X, ภาพฉากหลัง)"""
     torch.manual_seed(seed); np.random.seed(seed)
-    m = models.mobilenet_v3_large(weights=models.MobileNet_V3_Large_Weights.DEFAULT)
-    m.classifier[3] = nn.Linear(m.classifier[3].in_features, k); m.to(dev)
+    m = models.get_model(arch, weights="DEFAULT")
+    m.classifier[-1] = nn.Linear(m.classifier[-1].in_features, k); m.to(dev)
     w = 1 / np.bincount(y, minlength=k); crit = nn.CrossEntropyLoss(weight=torch.tensor(w / w.mean(), dtype=torch.float32, device=dev))
     opt = torch.optim.AdamW(m.parameters(), lr=3e-4, weight_decay=1e-4); sch = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=EPOCHS)
     for _ in range(EPOCHS):
         m.train(); p = np.random.permutation(len(y))
         for i in range(0, len(p) - 1, BATCH):
-            b = p[i:i + BATCH]; opt.zero_grad()
-            crit(forward(m, augment(X[b].to(dev).float() / 255, strong))[0], torch.as_tensor(y[b], device=dev)).backward(); opt.step()
+            b = p[i:i + BATCH]; opt.zero_grad(); x = X[b].to(dev).float() / 255
+            if bg: x = swap_background(x, bg[0][b], bg[1])
+            crit(forward(m, augment(x, strong, size))[0], torch.as_tensor(y[b], device=dev)).backward(); opt.step()
         sch.step()
     return m.eval()
 
 
 @torch.no_grad()
-def predict(m, X):
-    o = [forward(m, F.interpolate(X[i:i + 64].to(dev).float() / 255, 224, mode="bilinear")) for i in range(0, len(X), 64)]
+def predict(m, X, size=224):
+    o = [forward(m, F.interpolate(X[i:i + 64].to(dev).float() / 255, size, mode="bilinear")) for i in range(0, len(X), 64)]
     return torch.cat([a.softmax(1).cpu() for a, _ in o]).numpy(), torch.cat([b.cpu() for _, b in o]).numpy()
 
 
@@ -89,13 +99,13 @@ def thumbs(X):
     a = F.interpolate(X.float().mean(1, keepdim=True), 24, mode="area").flatten(1); a -= a.mean(1, keepdim=True); return F.normalize(a, dim=1).numpy()
 
 
-def dataset():
+def dataset(side=256):
     classes = sorted(d.name for d in (ROOT / "Dataset_Clean").iterdir() if d.is_dir()); fs, y, fold, pos = [], [], [], []
     for i, c in enumerate(classes):
         f = images(ROOT / "Dataset_Clean" / c); n = len(f); o = np.random.RandomState(42 + i).permutation(BLOCKS)
         fs += f; y += [i] * n; fold += [int(o[b * BLOCKS // n] % 5) for b in range(n)]; pos += range(n)
     neg = [images(NEW / s / "Not_Custard_Apple") for s in NEG_SOURCES]
-    return classes, load(fs), np.array(y), np.array(fold), np.array(pos), load(sum(neg, [])), np.repeat(range(5), [len(v) for v in neg])
+    return classes, fs, load(fs, side), np.array(y), np.array(fold), np.array(pos), load(sum(neg, []), side), np.repeat(range(5), [len(v) for v in neg])
 
 
 def train_mask(y, fold, pos, T, f):
@@ -108,34 +118,49 @@ def train_mask(y, fold, pos, T, f):
     return tr
 
 
-def cv(out):
-    classes, X, y, fold, pos, N, src = dataset(); T = thumbs(X)
-    ext = {"kolhar_healthy": load(images(NEW / "Figshare_Kolhar_2025/Healthy_Leaves")), "soursop_fruit": load(images(NEW / "Roboflow_Soursop/Not_Custard_Apple"))}
-    res = {"classes": classes, "y": y, "fold": fold, "src": src, "neg_sources": NEG_SOURCES}
+def load_masks(fs):
+    """ml/.masks/<คลาส>/<ชื่อไฟล์>.png จาก ml/foreground_mask.swift; ภาพที่ไม่มี mask ได้ mask ว่าง"""
+    def one(p):
+        q = ROOT / "ml/.masks" / p.parent.name / (p.name + ".png")
+        return np.asarray(Image.open(q).convert("L").resize((256, 256), Image.BILINEAR)) if q.exists() else np.zeros((256, 256), np.uint8)
+    return torch.from_numpy(np.stack([one(p) for p in fs]))[:, None]
+
+
+def setup(arm):
+    cfg = dict(ARMS[arm]); size = cfg.get("size", 224); bg = cfg.pop("bg", False); side = size * 256 // 224
+    return cfg, size, side, bg
+
+
+def cv(arm, seed=42):
+    cfg, size, side, bg = setup(arm); out = ROOT / f"ml/results/cv_{arm}_s{seed}.npz"
+    classes, fs, X, y, fold, pos, N, src = dataset(side); T = thumbs(X if side == 256 else load(fs)); M = load_masks(fs) if bg else None
+    ext = {"kolhar_healthy": load(images(NEW / "Figshare_Kolhar_2025/Healthy_Leaves"), side), "soursop_fruit": load(images(NEW / "Roboflow_Soursop/Not_Custard_Apple"), side)}
+    res = dict(np.load(out)) if out.exists() else {"classes": classes, "files": [f"{p.parent.name}/{p.name}" for p in fs], "y": y, "fold": fold, "src": src, "neg_sources": NEG_SOURCES}
     for f in range(5):
-        tr = train_mask(y, fold, pos, T, f); te = fold == f; nt = src != f
+        if f"{f}/test/p" in res: continue
+        t = time.time(); tr = train_mask(y, fold, pos, T, f); te = fold == f; nt = src != f; k = cfg.get("k", 9)
         assert not (tr & te).any() and tr.sum() > 1500 and len(set(y[tr])) == 8
-        print(f"fold {f}: train {tr.sum()} (purged {(~te).sum() - tr.sum()}) test {te.sum()} neg-train {nt.sum()} neg-test {NEG_SOURCES[f]} {(~nt).sum()}", flush=True)
-        for arm in ("base8", "neg9", "neg9aug"):
-            t = time.time(); k = 8 if arm == "base8" else 9
-            Xa, ya = (X[tr], y[tr]) if k == 8 else (torch.cat([X[tr], N[nt]]), np.r_[y[tr], np.full(nt.sum(), NEG)])
-            m = train(Xa, ya, k, arm == "neg9aug"); C = centroids(predict(m, X[tr])[1], y[tr])
-            for name, S in {"test": X[te], "neg": N[~nt], **ext}.items():
-                p, e = predict(m, S); res[f"{arm}/{f}/{name}/p"] = p; res[f"{arm}/{f}/{name}/sim"] = (e @ C.T).max(1)
-            np.savez_compressed(out, **res)
-            print(f"  {arm:8s} acc {(res[f'{arm}/{f}/test/p'].argmax(1) == y[te]).mean():.4f}  {time.time() - t:.0f}s", flush=True)
-            if len(sys.argv) > 3: return
+        Xa, ya = (X[tr], y[tr]) if k == 8 else (torch.cat([X[tr], N[nt]]), np.r_[y[tr], np.full(nt.sum(), NEG)])
+        m = train(Xa, ya, **cfg, seed=seed, bg=(torch.cat([M[tr], torch.zeros(nt.sum(), 1, 256, 256, dtype=torch.uint8)]), N[nt]) if bg else None)
+        C = centroids(predict(m, X[tr], size)[1], y[tr])
+        for name, S in {"test": X[te], "neg": N[~nt], **ext}.items():
+            p, e = predict(m, S, size); res[f"{f}/{name}/p"] = p; res[f"{f}/{name}/sim"] = (e @ C.T).max(1)
+        (ROOT / "ml/.models").mkdir(exist_ok=True); torch.save({"state_dict": m.state_dict(), "centroids": C}, ROOT / f"ml/.models/{arm}_s{seed}_f{f}.pt")
+        tmp = out.with_suffix(".tmp.npz"); np.savez_compressed(tmp, **res); os.replace(tmp, out)  # Colab หลุดกลางการเขียนแล้วไฟล์เดิมไม่พัง
+        print(f"{arm} s{seed} fold {f}: train {tr.sum()} test {te.sum()} acc {(res[f'{f}/test/p'].argmax(1) == y[te]).mean():.4f} {time.time() - t:.0f}s", flush=True)
 
 
 def final(arm):
-    import json; sys.path.insert(0, str(Path(__file__).parent)); from export_onnx import NacareOnnxWrapper
-    classes, X, y, _, _, N, _ = dataset(); W = ROOT / "ml/weights_9class"; W.mkdir(exist_ok=True); names = classes + ["Not_Custard_Apple"]
-    m = train(torch.cat([X, N]), np.r_[y, np.full(len(N), NEG)], 9, arm == "neg9aug"); C = centroids(predict(m, X)[1], y); m.cpu()
-    torch.save({"arch": "mobilenet_v3_large", "image_size": 224, "classes": names, "state_dict": m.state_dict()}, W / "nacare_cls.pt")
-    torch.onnx.export(NacareOnnxWrapper(m).eval(), torch.randn(1, 3, 224, 224), str(W / "nacare_cls.onnx"), input_names=["image"], output_names=["logits", "embedding"], dynamic_axes={"image": {0: "batch"}}, opset_version=17, dynamo=False)
+    sys.path.insert(0, str(Path(__file__).parent)); from export_onnx import NacareOnnxWrapper
+    cfg, size, side, bg = setup(arm); classes, fs, X, y, _, _, N, _ = dataset(side); names = classes + ["Not_Custard_Apple"]
+    W = ROOT / f"ml/weights_{arm}"; W.mkdir(exist_ok=True)
+    m = train(torch.cat([X, N]), np.r_[y, np.full(len(N), NEG)], **cfg, bg=(torch.cat([load_masks(fs), torch.zeros(len(N), 1, 256, 256, dtype=torch.uint8)]), N) if bg else None)
+    C = centroids(predict(m, X, size)[1], y); m.cpu()
+    torch.save({"arch": cfg.get("arch", "mobilenet_v3_large"), "image_size": size, "classes": names, "state_dict": m.state_dict()}, W / "nacare_cls.pt")
+    torch.onnx.export(NacareOnnxWrapper(m).eval(), torch.randn(1, 3, size, size), str(W / "nacare_cls.onnx"), input_names=["image"], output_names=["logits", "embedding"], dynamic_axes={"image": {0: "batch"}}, opset_version=17, dynamo=False)
     (W / "class_names.json").write_text(json.dumps(names, ensure_ascii=False, indent=2))
     (W / "prototypes.json").write_text(json.dumps({"classes": classes, "threshold": 0.52, "prototypes": C.tolist()})); print("saved", W)
 
 
 if __name__ == "__main__":
-    cv(sys.argv[2]) if sys.argv[1] == "cv" else final(sys.argv[2])
+    cv(sys.argv[2], int(sys.argv[3]) if len(sys.argv) > 3 else 42) if sys.argv[1] == "cv" else final(sys.argv[2])

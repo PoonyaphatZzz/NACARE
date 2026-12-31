@@ -39,3 +39,7 @@ report/*.pdf
 report/*.md
 # ONNX เก็บน้ำหนักเดียวกันแล้ว
 *.pt
+# ไฟล์ระหว่างทดลอง สร้างใหม่ได้
+ml/.masks/
+ml/.models/
+ml/.sheets/

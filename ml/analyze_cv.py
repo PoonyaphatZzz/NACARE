@@ -1,5 +1,5 @@
 """python ml/analyze_cv.py ml/results/cv_neg9_s42.npz [ไฟล์อื่น...]  ไฟล์แรกเป็นฐานเปรียบเทียบ"""
-import sys
+import csv, sys
 from pathlib import Path
 import numpy as np
 
@@ -23,6 +23,15 @@ def stats(path):
     o["cm"] = np.array([[(q[Y == c] == k).sum() for k in range(9)] for c in range(8)]); return o, [str(c) for c in d["classes"]]
 
 
+
+def scene_recall(path):
+    """recall ที่ให้ทุกฉากมีน้ำหนักเท่ากัน (ml/scenes.csv จาก make_scenes.py)"""
+    d = np.load(path); y, fold = d["y"], d["fold"]; ok = np.zeros(len(y))
+    with open(Path(__file__).parent / "scenes.csv", encoding="utf-8") as h: S = {r["file"]: int(r["scene"]) for r in csv.DictReader(h)}
+    for f in range(5): ok[fold == f] = d[f"{f}/test/p"].argmax(1) == y[fold == f]
+    s = np.array([S[str(x)] for x in d["files"]]); return np.array([np.mean([ok[s == k].mean() for k in np.unique(s[y == c])]) for c in range(8)])
+
+
 if __name__ == "__main__":
     base = None
     for f in sys.argv[1:]:
@@ -32,4 +41,7 @@ if __name__ == "__main__":
         print(f"  หลุด {o['leak']:.3f}  น้อยหน่าที่แสดงผล {o['shown']:.3f} (ถูก {o['acc_shown']:.3f})  หลุดเมื่อแสดงผล 90% {o['leak@90']:.3f}")
         d = np.load(f); z = [(d[f"{i}/neg2/p"], d[f"{i}/neg2/sim"]) for i in range(n) if f"{i}/neg2/p" in d]
         if z: q, t = map(np.concatenate, zip(*z)); print(f"  พืชอื่นในสวนชุดใหม่ ({len(q)}) หลุด {((t >= .52) & (q.max(1) >= .65) & (q.argmax(1) != 8)).mean():.3f}")
+        if n == 5 and "clean" in f: r = scene_recall(f); print(f"  รายฉาก: recall 6 โรค {r[SICK].mean():.4f}  " + "  ".join(f"{c} {v:.3f}" for c, v in zip(names, r)))
+        w = [d[f"{i}/wide/p"].argmax(1) for i in range(n) if f"{i}/wide/p" in d]
+        if w: w = np.concatenate(w); print(f"  พุ่มใบน้อยหน่าบนต้นที่ไม่เคยเห็น ({len(w)}) ถูกมองว่าไม่ใช่น้อยหน่า {(w == 8).mean():.3f}  มองเป็นโรค {np.isin(w, SICK).mean():.3f}")
         print("  " + "  ".join(f"{c} {r:.3f}" for c, r in zip(names, o["recall"]))); print(o["cm"])

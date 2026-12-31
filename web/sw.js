@@ -1,4 +1,4 @@
-const CACHE = "nacare-v3";
+const CACHE = "nacare-v4";
 const PRECACHE = [
   "/web/",
   "/web/index.html",
@@ -10,7 +10,7 @@ const FETCH_TIMEOUT_MS = 4500;
 self.addEventListener("install", (e) => {
   e.waitUntil(
     caches.open(CACHE)
-      .then((c) => c.addAll(PRECACHE))
+      .then((c) => c.addAll(PRECACHE.map((u) => new Request(u, { cache: "reload" }))))
       .then(() => self.skipWaiting())
   );
 });

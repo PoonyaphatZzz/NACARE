@@ -649,7 +649,15 @@ async def line_webhook(request: Request):
     return {"status": "ok"}
 
 
+class RevalidatedStatic(StaticFiles):
+    """ไม่มี Cache-Control เบราว์เซอร์จะเก็บหน้าเก่าไว้เองเป็นวัน (เคยทำให้อัตราผสมยาที่เอาออกแล้วยังโชว์)"""
+    def file_response(self, *args, **kwargs):
+        res = super().file_response(*args, **kwargs)
+        res.headers["Cache-Control"] = "no-cache"
+        return res
+
+
 if (ROOT / "web").exists():
-    app.mount("/web", StaticFiles(directory=ROOT / "web", html=True), name="web")
+    app.mount("/web", RevalidatedStatic(directory=ROOT / "web", html=True), name="web")
 if (ROOT / "Dataset_Clean").exists():
     app.mount("/Dataset_Clean", StaticFiles(directory=ROOT / "Dataset_Clean"), name="dataset")

@@ -1,7 +1,8 @@
 """เรนเดอร์ต้นน้อยหน่าจำลอง (Blender 4.5 LTS บน Colab)
 python ml/orchard/leaf.py /content/skin
 blender -b --python-exit-code 1 -P ml/orchard/render.py -- --skin /content/skin --out /content/out --seeds 1 2 3
-ต้นแรกได้ 5 มุม (ทั้งต้น ใบ ใบย้อนแสง ผล ด้านบน) ต้นอื่นได้ทั้งต้นกับด้านบน"""
+ต้นแรกได้ 5 มุม (ทั้งต้น ใบ ใบย้อนแสง ผล ด้านบน) ต้นอื่นได้ทั้งต้นกับด้านบน
+เติม --blend-only = แค่ประกอบไฟล์ .blend ไว้เปิดหมุนดู ไม่เรนเดอร์ (ใช้กับ Blender 5 ได้ด้วย)"""
 import argparse
 import sys
 import time
@@ -23,6 +24,7 @@ ap.add_argument("--crown", type=float, nargs="+", default=[3.0])
 ap.add_argument("--fruits", type=int, default=24)
 ap.add_argument("--samples", type=int, default=384)
 ap.add_argument("--size", type=int, nargs=2, default=[1920, 1440])
+ap.add_argument("--blend-only", action="store_true")
 args = ap.parse_args(sys.argv[sys.argv.index("--") + 1:])
 args.out.mkdir(parents=True, exist_ok=True)
 scene: bpy.types.Scene = bpy.context.scene
@@ -78,7 +80,7 @@ class Nodes:
 
     def noise(self, scale, detail=4.0, coords="Object"):
         tc = self.new("ShaderNodeTexCoord").outputs[coords]
-        return self.new("ShaderNodeTexNoise", {"Vector": tc, "Scale": scale, "Detail": detail}).outputs["Fac"]
+        return self.new("ShaderNodeTexNoise", {"Vector": tc, "Scale": scale, "Detail": detail}).outputs[0]
 
     def bump(self, height, strength, distance):
         return self.new("ShaderNodeBump", {"Height": height, "Strength": strength, "Distance": distance}).outputs["Normal"]
@@ -126,7 +128,7 @@ def fruit_material():
 def bark_material():
     n = Nodes("bark"); tint = n.new("ShaderNodeAttribute", attribute_name="tint").outputs["Color"]
     tc = n.new("ShaderNodeTexCoord").outputs["Object"]
-    streak = n.new("ShaderNodeTexNoise", {"Vector": n.new("ShaderNodeMapping", {"Vector": tc, "Scale": (75.0, 75.0, 14.0)}).outputs[0], "Scale": 1.0, "Detail": 8.0, "Roughness": 0.65}).outputs["Fac"]
+    streak = n.new("ShaderNodeTexNoise", {"Vector": n.new("ShaderNodeMapping", {"Vector": tc, "Scale": (75.0, 75.0, 14.0)}).outputs[0], "Scale": 1.0, "Detail": 8.0, "Roughness": 0.65}).outputs[0]
     col = n.mix(n.math("MULTIPLY", streak, 0.95), tint, (0.075, 0.052, 0.034, 1))
     lichen = n.new("ShaderNodeMapRange", {"Value": n.noise(17.0, 6.0), "From Min": 0.56, "From Max": 0.68}).outputs[0]
     col = n.mix(n.math("MULTIPLY", lichen, 0.5), col, (0.42, 0.42, 0.34, 1))
@@ -149,8 +151,8 @@ def simple_environment():
     ground = {"v": np.c_[x.ravel(), y.ravel(), z.ravel()], "f": np.c_[q, q + k, q + k + 1, q + 1], "c": np.ones((k * k, 4))}
     add("พื้นดิน", make_mesh("ground", ground, soil_material()))
     world = bpy.data.worlds.new("sky"); scene.world = world; world.use_nodes = True; t = world.node_tree
-    sky = t.nodes.new("ShaderNodeTexSky"); sky.sky_type = "NISHITA"; sky.sun_elevation = np.radians(48); sky.sun_rotation = np.radians(180)
-    sky.sun_size = np.radians(0.9); sky.dust_density = 1.6; sky.sun_intensity = 0.55
+    sky = t.nodes.new("ShaderNodeTexSky"); sky.sky_type = "NISHITA" if bpy.app.version < (5, 0, 0) else "MULTIPLE_SCATTERING"; sky.sun_elevation = np.radians(48); sky.sun_rotation = np.radians(180)
+    sky.sun_size = np.radians(0.9); setattr(sky, "dust_density" if bpy.app.version < (5, 0, 0) else "aerosol_density", 1.6); sky.sun_intensity = 0.55
     bg = t.nodes["Background"]; bg.inputs["Strength"].default_value = 0.2; t.links.new(sky.outputs[0], bg.inputs["Color"])
 
 
@@ -182,8 +184,8 @@ def pick_device():
     raise SystemExit("เรนเดอร์ไม่ได้เลยทั้ง GPU และ CPU")
 
 
-def camera(eye, target, lens, fstop=None):
-    cam = scene.camera; eye, target = Vector(eye), Vector(target)
+def camera(name, eye, target, lens, fstop=None):
+    eye, target = Vector(eye), Vector(target); cam = scene.camera = add(name, bpy.data.cameras.new(name)); cam.data.clip_start, cam.data.clip_end = 0.01, 5000
     cam.location = eye; cam.rotation_euler = (target - eye).to_track_quat("-Z", "Y").to_euler(); cam.data.lens = lens
     cam.data.dof.use_dof = fstop is not None
     if fstop:
@@ -192,6 +194,8 @@ def camera(eye, target, lens, fstop=None):
 
 def shoot(name):
     """วัดความสว่างจากภาพเล็กก่อน แล้วปรับให้พอดี เหมือนกล้องวัดแสงเอง"""
+    if args.blend_only:
+        return
     scene.view_settings.exposure = 0.0
     for _ in range(3):
         render(args.out / "_test.png", (120, 90), 12); img = bpy.data.images.load(str(args.out / "_test.png")); px = np.empty(120 * 90 * 4, np.float32)
@@ -253,12 +257,13 @@ def best_leaf_view(tr, against_sun):
 for ob in list(bpy.data.objects):
     bpy.data.objects.remove(ob, do_unlink=True)
 scene.render.engine = "CYCLES"
-scene.camera = add("กล้อง", bpy.data.cameras.new("camera"))
 scene.cycles.use_adaptive_sampling = True; scene.cycles.adaptive_threshold = 0.008
 scene.cycles.use_denoising = True; scene.cycles.denoiser = "OPENIMAGEDENOISE"
 scene.cycles.max_bounces = 16; scene.cycles.diffuse_bounces = 8; scene.cycles.transmission_bounces = 12; scene.cycles.transparent_max_bounces = 16; scene.cycles.sample_clamp_indirect = 6
 scene.view_settings.view_transform = "AgX"; scene.view_settings.look = "AgX - Medium High Contrast"
-simple_environment(); camera((0, -4, 1.5), (0, 0, 1), 35); pick_device()
+simple_environment()
+if not args.blend_only:
+    camera("ทดสอบ", (0, -4, 1.5), (0, 0, 1), 35); pick_device(); bpy.data.objects.remove(scene.camera, do_unlink=True)
 
 leaf, torn, petiole, fruit, bark = leaf_material(False), leaf_material(True), petiole_material(), fruit_material(), bark_material()
 fruit_meshes = [make_mesh(f"fruit{k}", tree.fruit_mesh(k), fruit) for k in range(4)]
@@ -270,17 +275,23 @@ for n, seed in enumerate(args.seeds):
         M = np.eye(4); M[:3, :3] = m; M[:3, 3] = c; obs.append(add("ผล", fruit_meshes[k], Matrix(M.tolist())))
     bpy.context.view_layer.update()
     print(f"[ต้น {seed}] สูง {H} พุ่ม {W} ม. ใบ {len(tr['frames']['size'])} ผล {len(tr['fruits'])}", flush=True)
-    far = max(H, W) * 1.75
-    camera((far * 0.8, -far * 0.75, 1.55), (0, 0, H * 0.48), 34); shoot(f"tree{seed}_1_whole")
+    far = max(H, W) * 1.75; views = [("1_whole", (far * 0.8, -far * 0.75, 1.55), (0, 0, H * 0.48), 34)]
     if n == 0:
-        for name, view in (("2_leaf", best_leaf_view(tr, False)), ("3_backlit", best_leaf_view(tr, True)), ("4_fruit", best_fruit_view(tr["fruits"]))):
-            if view[0] is None:
+        for name, (eye, target) in (("2_leaf", best_leaf_view(tr, False)), ("3_backlit", best_leaf_view(tr, True)), ("4_fruit", best_fruit_view(tr["fruits"]))):
+            if eye is None:
                 print(f"[ข้าม] {name} หามุมที่ไม่ถูกบังไม่ได้", flush=True); continue
-            camera(*view, 85, 13.0); shoot(f"tree{seed}_{name}")
-    camera((0, -0.01, 9.0), (0, 0, 0), 50); shoot(f"tree{seed}_5_top")
+            views.append((name, eye, target, 85, 13.0))
+    views.append(("5_top", (0, -0.01, 9.0), (0, 0, 0), 50)); cams = []
+    for name, *view in views:
+        camera(name, *view); cams.append(scene.camera); shoot(f"tree{seed}_{name}")
     if n == 0:
-        bpy.ops.wm.save_as_mainfile(filepath=str(args.out / f"tree{seed}.blend"), compress=True)
+        scene.camera = cams[0]; scene.render.resolution_x, scene.render.resolution_y = args.size
+        for space in (a.spaces.active for w in bpy.data.screens for a in w.areas if a.type == "VIEW_3D"):  # เปิดไฟล์มาเห็นสีจริงจากมุมกล้องทันที
+            space.shading.type = "MATERIAL"; space.region_3d.view_perspective = "CAMERA"; space.clip_start, space.clip_end = 0.01, 5000; space.overlay.show_overlays = False
+        bpy.ops.file.pack_all(); bpy.ops.wm.save_as_mainfile(filepath=str(args.out / f"tree{seed}.blend"), compress=True)
+        print(f"[ไฟล์] tree{seed}.blend {(args.out / f'tree{seed}.blend').stat().st_size / 1e6:.0f} MB", flush=True)
+    obs += cams
     for ob in obs:
         bpy.data.objects.remove(ob, do_unlink=True)
-(args.out / "_test.png").unlink()
+(args.out / "_test.png").unlink(missing_ok=True)
 print("[เสร็จ]", flush=True)

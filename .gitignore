@@ -41,3 +41,6 @@ report/*.md
 ml/.masks/
 ml/.models/
 ml/.sheets/
+
+# ไฟล์ Blender และภาพเรนเดอร์ ขนาดใหญ่ สร้างใหม่ได้จากสคริปต์
+ml/orchard/out/

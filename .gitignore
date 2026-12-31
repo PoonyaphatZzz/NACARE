@@ -30,3 +30,12 @@ Dataset_Clean/**
 !Dataset_Clean/Healthy_Fruit/custardapple_005_jpg.rf.o646K2CmFJAtvyNPsMKR.jpg
 !Dataset_Clean/Healthy_Leaves/
 !Dataset_Clean/Healthy_Leaves/IMG20241123163235.jpg
+
+# ภาพดิบขนาดใหญ่และไฟล์ที่มีข้อมูลส่วนตัว (repo นี้เป็นสาธารณะ)
+Dataset_New*/**
+!Dataset_New*/sources.csv
+report/*.docx
+report/*.pdf
+report/*.md
+# ONNX เก็บน้ำหนักเดียวกันแล้ว
+*.pt

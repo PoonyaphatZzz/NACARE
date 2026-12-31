@@ -7,7 +7,7 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
-from scipy.ndimage import zoom
+from scipy.ndimage import gaussian_filter, zoom
 from scipy.spatial import cKDTree
 
 L, HALF = 120.0, 24.0  # ยาว 12 ซม. กว้าง 4.8 ซม.
@@ -39,10 +39,10 @@ def secondary_veins(rng):
     pts, wid = [], []
     for side in (-1, 1):
         n = int(rng.integers(8, 12)); at = np.linspace(0.04, 0.87, n) ** 0.95 + rng.normal(0, 0.012, n) + (0.02 if side > 0 else 0)
-        short = [(q, True) for q in (at[:-1] + at[1:]) / 2 if rng.random() < 0.45]
+        short = [(q, True) for q in (at[:-1] + at[1:]) / 2 if rng.random() < 0.28]
         for t0, weak in [(q, False) for q in at] + short:
             x, y, ds, s = 0.0, t0 * L, 0.06, 0.0; ang = np.radians(rng.normal(63, 4) - 14 * t0); path = []
-            thick = (0.09 if weak else 0.21) * (1 - 0.45 * t0) * rng.uniform(0.85, 1.1); wig = rng.uniform(0, 6.28, 3)
+            thick = (0.065 if weak else 0.21) * (1 - 0.45 * t0) * rng.uniform(0.85, 1.1); wig = rng.uniform(0, 6.28, 3)
             stop = rng.uniform(0.35, 0.6) if weak else rng.uniform(0.85, 0.94); curl = rng.uniform(0.35, 0.5)
             while y < 0.985 * L and s < 70:
                 t = y / L; w = half_width(t); r = x / w
@@ -52,7 +52,7 @@ def secondary_veins(rng):
                 k = 0.85 * step(0.25, 1.05, r); h = ang * (1 - k) + (edge + curl) * k + 0.06 * np.sin(s / 2.9 + wig[0]) + 0.05 * np.sin(s / 1.3 + wig[1]) + 0.04 * np.sin(s / 0.6 + wig[2])
                 x += ds * np.sin(h); y += ds * np.cos(h); s += ds; path.append((side * x, y))
             if len(path) > 20:
-                f = np.linspace(0, 1, len(path)); pts.append(np.array(path)); wid.append(thick * (1 - f) ** 0.6 + 0.03)
+                f = np.linspace(0, 1, len(path)); pts.append(np.array(path)); wid.append((thick * (1 - f) ** 0.6 + 0.025) * (1 + 0.8 * np.exp(-np.arange(len(path)) * ds / 0.8)))  # โคนเส้นผายตรงรอยต่อ
     return np.vstack(pts), np.concatenate(wid)
 
 
@@ -61,8 +61,9 @@ def cells(rng, P, size):
     lo = P.min(0) - 3 * size; nx, ny = ((P.max(0) + 3 * size - lo) / size).astype(int)
     g = np.stack(np.meshgrid(np.arange(nx) * 1.0, np.arange(ny) * 1.0), -1).reshape(-1, 2); g[:, 0] += 0.5 * (g[:, 1] % 2)
     seed = lo + (g + rng.uniform(-0.45, 0.45, g.shape)) * size
-    d, i = cKDTree(seed).query(P, k=2, workers=CORES); gap = np.linalg.norm(seed[i[:, 0]] - seed[i[:, 1]], axis=1)
-    return ((d[:, 1] ** 2 - d[:, 0] ** 2) / (2 * gap)).astype(np.float32), i[:, 0]
+    d, i = cKDTree(seed).query(P, k=5, workers=CORES)  # ดูเพื่อนบ้าน 4 ช่อง ไม่งั้นค่ากระโดดตรงมุมช่อง
+    edge = [(d[:, j] ** 2 - d[:, 0] ** 2) / (2 * np.linalg.norm(seed[i[:, 0]] - seed[i[:, j]], axis=1)) for j in range(1, 5)]
+    return np.min(edge, axis=0).astype(np.float32), i[:, 0]
 
 
 def tile(kind, w, h):
@@ -84,21 +85,22 @@ def tile(kind, w, h):
     veins = np.maximum(mid, sec)
 
     # ความสูงผิวด้านบน มม.: เส้นเป็นร่อง เนื้อใบโป่งระหว่างเส้น (หลังใบกลับด้านใน render.py)
-    swell = np.minimum(1 - np.exp(-ds / 2.6), 1 - np.exp(-dm / 2.4)); rub = noise(rng, shape, 7, 3)
+    swell = gaussian_filter(np.minimum(1 - np.exp(-ds / 2.6), 1 - np.exp(-dm / 2.4)), h / L * 0.9, mode="nearest")  # เกลี่ยสันตรงกึ่งกลางระหว่างเส้น
+    rub = noise(rng, shape, 7, 3)
     height = 0.34 * swell + 0.045 * (1 - np.exp(-d1 / 0.5)) + 0.016 * (1 - np.exp(-d2 / 0.2)) + 0.007 * step(0, 0.16, d3) + 0.045 * rub
-    height -= 0.42 * np.exp(-((dm / (wm * 1.25)) ** 2)) + 0.13 * np.exp(-((ds / (vw * 1.7)) ** 2)) - 0.16 * np.exp(-((rim / 0.35) ** 2))
+    height -= 0.42 * np.exp(-((dm / (wm * 1.25)) ** 2)) + 0.13 * np.minimum(vw / 0.14, 1) * np.exp(-((ds / (vw * 1.7)) ** 2)) - 0.16 * np.exp(-((rim / 0.35) ** 2))
 
     # สี: ค่าสะท้อนแสงแบบเชิงเส้น ไม่ใช่สีบนจอ
     big, small = noise(rng, shape, 22, 3), noise(rng, shape, 2.2, 4, 0.6); cell = rng.normal(0, 1, own3.max() + 1)[own3].reshape(shape)
     patch = rng.normal(0, 1, own.max() + 1)[own].reshape(shape)
     shade = 1 + 0.07 * big + 0.035 * small + 0.025 * cell + 0.03 * patch
-    front = np.ones((*shape, 3)) * [0.046, 0.118, 0.030] * shade[..., None]
+    front = np.ones((*shape, 3)) * [0.041, 0.120, 0.033] * shade[..., None]
     front = lerp(front, [0.066, 0.158, 0.040], 0.55 * np.exp(-dm / 2.2) + 0.4 * np.exp(-ds / 0.9))  # เนื้อใบใกล้เส้นซีดกว่า
     front = lerp(front, [0.105, 0.21, 0.058], 0.27 * n1 + 0.12 * n2); front = lerp(front, [0.17, 0.29, 0.075], 0.75 * sec)
     front = lerp(front, [0.27, 0.38, 0.115], 0.92 * mid); front = lerp(front, [0.27, 0.32, 0.075], 0.75 * np.exp(-((rim / 0.22) ** 2)))
-    back = np.ones((*shape, 3)) * [0.138, 0.226, 0.122] * (1 + 0.04 * big + 0.03 * small + 0.03 * cell)[..., None]
-    back = lerp(back, [0.075, 0.145, 0.062], 0.55 * n1 + 0.5 * n2); back = lerp(back, [0.27, 0.36, 0.19], 0.8 * sec)
-    back = lerp(back, [0.36, 0.44, 0.23], 0.95 * mid); back = lerp(back, [0.27, 0.33, 0.13], 0.6 * np.exp(-((rim / 0.22) ** 2)))
+    back = np.ones((*shape, 3)) * [0.155, 0.255, 0.148] * (1 + 0.04 * big + 0.03 * small + 0.03 * cell)[..., None]
+    back = lerp(back, [0.075, 0.145, 0.062], 0.42 * n1 + 0.46 * n2); back = lerp(back, [0.37, 0.47, 0.30], 0.85 * sec)
+    back = lerp(back, [0.43, 0.52, 0.32], 0.95 * mid); back = lerp(back, [0.27, 0.33, 0.13], 0.6 * np.exp(-((rim / 0.22) ** 2)))
     thru = np.ones((*shape, 3)) * [0.092, 0.205, 0.010] * (1 + 0.09 * big + 0.05 * small + 0.06 * cell)[..., None]
     thru = lerp(thru, [0.17, 0.29, 0.02], 0.5 * n1 + 0.3 * n2); thru = lerp(thru, [0.13, 0.19, 0.018], 0.75 * sec); thru = lerp(thru, [0.045, 0.06, 0.008], 0.9 * mid)
     cover = np.ones(shape); rough = 0.43 + 0.035 * rub + 0.03 * small + 0.1 * veins + 0.03 * n1

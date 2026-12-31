@@ -9,13 +9,14 @@ import json
 import os
 import re
 import sqlite3
+import threading
 import uuid
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 from dotenv import load_dotenv
-from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse, Response
@@ -61,6 +62,50 @@ MEAN = np.array([0.485, 0.456, 0.406], dtype=np.float32)
 STD = np.array([0.229, 0.224, 0.225], dtype=np.float32)
 
 
+MAX_UPLOAD_BYTES = 15 * 1024 * 1024
+# Decoding and model runs take turns, so many people scanning at once cannot use up the host's 512 MB
+HEAVY_WORK = threading.BoundedSemaphore(2)
+# Scans waiting for Gemini still hold their photo. The ninth person waits a few seconds instead of crashing the server
+SCAN_SLOTS = asyncio.Semaphore(8)
+
+
+async def scan_slot():
+    async with SCAN_SLOTS:
+        yield
+
+
+async def read_upload(file: UploadFile, lang: str = "th") -> bytes:
+    if (file.size or 0) > MAX_UPLOAD_BYTES:
+        raise HTTPException(
+            status_code=413,
+            detail="This photo is over 15 MB. Please send a smaller one." if lang == "en" else "รูปใหญ่เกิน 15 MB ลองส่งรูปที่เล็กลงนะครับ",
+        )
+    return await file.read()
+
+
+def open_photo(image_bytes: bytes) -> Image.Image:
+    """Upright RGB copy, at most 1600 px. A full phone photo takes about 100 MB once decoded, and the host has 512 MB."""
+    try:
+        with Image.open(io.BytesIO(image_bytes)) as img:
+            img.draft("RGB", (1024, 1024))  # JPEG only: decode straight to a smaller size
+            if img.width * img.height > 25_000_000:
+                raise OSError("too many pixels")
+            img.thumbnail((1600, 1600))
+            return ImageOps.exif_transpose(img).convert("RGB")
+    except Image.DecompressionBombError as exc:
+        raise OSError("too many pixels") from exc
+
+
+def photo_jpeg(image_bytes: bytes, side: int) -> bytes:
+    """Small copy for Gemini. Re-encoding also drops the EXIF location."""
+    with HEAVY_WORK:
+        photo = open_photo(image_bytes)
+        photo.thumbnail((side, side))
+        buf = io.BytesIO()
+        photo.save(buf, "JPEG", quality=85)
+        return buf.getvalue()
+
+
 def preprocess_rgb(rgb: Image.Image, side: int = 224) -> np.ndarray:
     resized = rgb.resize((side, side), Image.Resampling.BILINEAR)
     arr = np.asarray(resized, dtype=np.float32) / 255.0
@@ -83,7 +128,22 @@ def softmax_np(logits: np.ndarray) -> np.ndarray:
     return e / e.sum()
 
 
-def render_heatmap(rgb: Image.Image, coarse: np.ndarray, fine: np.ndarray) -> bytes | None:
+def render_heatmap(rgb: Image.Image, cam: np.ndarray) -> bytes | None:
+    """Blend a Grad-CAM map over the photo (red = most influence on the answer) as a small JPEG."""
+    if cam.max() <= 0:
+        return None
+    photo = rgb.copy()
+    photo.thumbnail((640, 640))
+    small = Image.fromarray((cam / cam.max() * 255).astype(np.uint8))
+    v = np.asarray(small.resize(photo.size, Image.Resampling.BICUBIC), dtype=np.float32) / 255
+    color = np.stack([np.clip(1.5 - np.abs(4 * v - c), 0, 1) for c in (3, 2, 1)], axis=-1) * 255
+    alpha = (0.65 * v)[..., None]
+    buf = io.BytesIO()
+    Image.fromarray((np.asarray(photo) * (1 - alpha) + color * alpha).astype(np.uint8)).save(buf, "JPEG", quality=85)
+    return buf.getvalue()
+
+
+def render_heatmap_dim(rgb: Image.Image, coarse: np.ndarray, fine: np.ndarray) -> bytes | None:
     """Keep the parts that influenced the answer bright and dim the rest, as a small JPEG.
 
     Combining the 7x7 and 14x14 Grad-CAM maps marks a smaller area without losing accuracy (ml/results/README.md)."""
@@ -103,14 +163,14 @@ def render_heatmap(rgb: Image.Image, coarse: np.ndarray, fine: np.ndarray) -> by
     return buf.getvalue()
 
 
-# shortcut: LINE heatmaps live in memory (last 100, lost on restart), move to storage if old chat images must stay viewable
+# shortcut: LINE heatmaps live in memory (last 100 scans in two styles, lost on restart), move to storage if old chat images must stay viewable
 LINE_HEATMAPS: dict[str, bytes] = {}
 
 
 def store_line_heatmap(jpeg: bytes) -> str:
     key = uuid.uuid4().hex
     LINE_HEATMAPS[key] = jpeg
-    while len(LINE_HEATMAPS) > 100:
+    while len(LINE_HEATMAPS) > 200:
         LINE_HEATMAPS.pop(next(iter(LINE_HEATMAPS)))
     return key
 
@@ -198,17 +258,7 @@ def get_gemini_client():
 def _gemini_client(api_key: str):
     """Reused so each scan does not pay for a new secure connection."""
     from google import genai
-    return genai.Client(api_key=api_key)
-
-
-def _detect_image_mime(image_bytes: bytes) -> str:
-    try:
-        with Image.open(io.BytesIO(image_bytes)) as img:
-            if img.format and img.format in Image.MIME:
-                return Image.MIME[img.format]
-    except Exception:
-        pass
-    return "image/jpeg"
+    return genai.Client(api_key=api_key, http_options=genai.types.HttpOptions(timeout=20_000))  # milliseconds
 
 
 def run_model(inp: np.ndarray, cls: int | None = None) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -230,11 +280,15 @@ def run_model(inp: np.ndarray, cls: int | None = None) -> tuple[np.ndarray, np.n
 
 
 def predict_local(image_bytes: bytes, lang: str = "th") -> dict[str, Any]:
+    with HEAVY_WORK:
+        return _predict_local(image_bytes, lang)
+
+
+def _predict_local(image_bytes: bytes, lang: str) -> dict[str, Any]:
     if MODEL is None:
         raise HTTPException(status_code=503, detail="Model weights not found")
     try:
-        with Image.open(io.BytesIO(image_bytes)) as img:
-            rgb = ImageOps.exif_transpose(img).convert("RGB")
+        rgb = open_photo(image_bytes)
     except (UnidentifiedImageError, OSError) as exc:
         msg = (
             "Uploaded file is not a supported image"
@@ -254,6 +308,8 @@ def predict_local(image_bytes: bytes, lang: str = "th") -> dict[str, Any]:
     )
     top_id, top_conf = ranked[0]
     is_custard = ood_sim >= OOD_THRESH
+    issue = photo_issue(rgb)
+    rgb.thumbnail((1024, 1024))  # kept in memory until Gemini answers, and the heatmap needs no more
     return {
         "is_custard_apple": is_custard,
         "ood_sim": round(ood_sim, 3),
@@ -262,21 +318,22 @@ def predict_local(image_bytes: bytes, lang: str = "th") -> dict[str, Any]:
         "low_confidence": top_conf < 65.0,
         "top_predictions": [{"disease_id": k, "confidence_pct": round(v, 2)} for k, v in ranked[:3]],
         "heatmap_input": (rgb, cam),
-        "photo_issue": photo_issue(rgb),
+        "photo_issue": issue,
     }
 
 
-def make_heatmap(local_res: dict[str, Any]) -> bytes | None:
-    """Takes a second look at double resolution. A healthy result has no damage to point at, so it gets none."""
+def make_heatmap(local_res: dict[str, Any]) -> dict[str, bytes | None] | None:
+    """Both styles of the same answer: "color" and "dim". A healthy result has no damage to point at, so it gets none."""
     if DISEASES[local_res["disease_id"]]["part"] == "healthy":
         return None
     rgb, cam = local_res["heatmap_input"]
-    fine = run_model(preprocess_rgb(rgb, 448), CLASS_NAMES.index(local_res["disease_id"]))[2]
-    return render_heatmap(rgb, cam, fine)
+    with HEAVY_WORK:
+        fine = run_model(preprocess_rgb(rgb, 448), CLASS_NAMES.index(local_res["disease_id"]))[2]
+        return {"color": render_heatmap(rgb, cam), "dim": render_heatmap_dim(rgb, cam, fine)}
 
 
-async def check_plant_and_draw(local_res: dict[str, Any], image_bytes: bytes) -> tuple[bool, bytes | None]:
-    """Is it clearly another plant, and the heatmap. Drawn while waiting for Gemini, so the farmer waits once."""
+async def check_plant_and_draw(local_res: dict[str, Any], image_bytes: bytes) -> tuple[bool, dict[str, bytes | None] | None]:
+    """Is it clearly another plant, and the heatmaps. Drawn while waiting for Gemini, so the farmer waits once."""
     answer, heatmap = await asyncio.gather(
         run_in_threadpool(gemini_plant_check, image_bytes), run_in_threadpool(make_heatmap, local_res)
     )
@@ -289,7 +346,7 @@ WEAK_BELOW_99 = {"Healthy_Fruit", "Leaf spot on fruit"}
 LINE_LEVELS = {
     "high": "🔍 AI มั่นใจ (ตอนทดสอบกับภาพน้อยหน่า คำตอบระดับนี้ถูกราว 9 ใน 10 ภาพ)",
     "mid": "🔍 AI ค่อนข้างมั่นใจ (ตอนทดสอบกับภาพน้อยหน่า คำตอบระดับนี้ถูกราว 7 ใน 10 ภาพ) เทียบกับอาการด้านล่างก่อนนะครับ",
-    "low": "⚠️ ควรถ่ายซ้ำ (ตอนทดสอบกับภาพน้อยหน่า คำตอบระดับนี้ถูกไม่ถึงครึ่ง) ถ่ายใหม่ให้ใกล้และชัดขึ้นก่อนตัดสินใจนะครับ",
+    "low": "⚠️ ควรถ่ายซ้ำ (ตอนทดสอบกับภาพน้อยหน่า คำตอบระดับนี้ถูกไม่ถึงครึ่ง) ถ่ายใหม่ให้ชัดขึ้น เห็นทั้งผลหรือทั้งใบเต็มภาพ ก่อนตัดสินใจนะครับ",
 }
 
 
@@ -311,7 +368,6 @@ def gemini_verify_image(image_bytes: bytes, lang: str = "th") -> dict[str, Any] 
     try:
         from google.genai import types
         valid_keys = list(DISEASES.keys())
-        mime_type = _detect_image_mime(image_bytes)
         if is_en:
             prompt = (
                 "You are a custard apple (sugar apple) plant pathology expert.\n"
@@ -325,7 +381,7 @@ def gemini_verify_image(image_bytes: bytes, lang: str = "th") -> dict[str, Any] 
         resp = client.models.generate_content(
             model="gemini-3.5-flash-lite",
             contents=[
-                types.Part.from_bytes(data=image_bytes, mime_type=mime_type),
+                types.Part.from_bytes(data=photo_jpeg(image_bytes, 1600), mime_type="image/jpeg"),
                 prompt,
             ],
             config=types.GenerateContentConfig(response_mime_type="application/json"),
@@ -345,8 +401,8 @@ def gemini_verify_image(image_bytes: bytes, lang: str = "th") -> dict[str, Any] 
 
 
 OTHER_PLANT_NOTE = {
-    "th": "ภาพนี้ดูเหมือนจะเป็นพืชหรือสิ่งอื่น ไม่ใช่น้อยหน่าครับ ถ้าเป็นน้อยหน่าจริง ลองถ่ายใบหรือผลให้ใกล้และชัดขึ้นอีกครั้งนะครับ",
-    "en": "This photo seems to show something other than custard apple. If it really is custard apple, please retake the leaf or fruit closer and sharper.",
+    "th": "ภาพนี้ดูเหมือนจะเป็นพืชหรือสิ่งอื่น ไม่ใช่น้อยหน่าครับ ถ้าเป็นน้อยหน่าจริง ลองถ่ายให้ชัดขึ้น เห็นทั้งใบหรือทั้งผลเต็มภาพอีกครั้งนะครับ",
+    "en": "This photo seems to show something other than custard apple. If it really is custard apple, please take a sharper photo with the whole leaf or fruit filling the frame.",
 }
 PLANT_CHECK_PROMPT = (
     "What does this photo mainly show? Reply with JSON only: "
@@ -366,15 +422,9 @@ def gemini_plant_check(image_bytes: bytes) -> str | None:
         return None
     try:
         from google.genai import types
-        # A small re-encoded copy is faster to send and carries no EXIF location
-        with Image.open(io.BytesIO(image_bytes)) as img:
-            small = ImageOps.exif_transpose(img).convert("RGB")
-        small.thumbnail((768, 768))
-        buf = io.BytesIO()
-        small.save(buf, "JPEG", quality=85)
         resp = client.models.generate_content(
             model="gemini-3.5-flash-lite",
-            contents=[types.Part.from_bytes(data=buf.getvalue(), mime_type="image/jpeg"), PLANT_CHECK_PROMPT],
+            contents=[types.Part.from_bytes(data=photo_jpeg(image_bytes, 768), mime_type="image/jpeg"), PLANT_CHECK_PROMPT],
             config=types.GenerateContentConfig(
                 response_mime_type="application/json",
                 http_options=types.HttpOptions(timeout=10_000),  # milliseconds; every scan waits for this call
@@ -394,17 +444,42 @@ LABEL_ADVICE_TH = "เรื่องอัตราผสมและจำน�
 LABEL_ADVICE_EN = "For mixing rates and days to wait before harvest, follow the registered label of your product or ask a local agriculture officer. NaCare is not showing these numbers until they are verified."
 DOSE_QUESTION_RE = re.compile(r"ลิตร|ผสม|อัตรา|เท่าไ|กี่|เก็บ|\d+ ?l\b|lit(er|re)|\bmix|\brate|dose|dosage|how much|how many|harvest|\bpick", re.I)
 # shortcut: only catches a number followed by a unit (or "N days" near spraying/harvest), remove once doses are verified
-_NUM = r"(?:\d[\d.,]*|ครึ่ง|หนึ่ง|สอง|สาม|สี่|ห้า|\b(?:half|one|two|three|four|five))\s*(?:-|–|ถึง|to|a|an)?\s*(?:\d[\d.,]*)?\s*"
+_NUM = r"(?:\d[\d.,]*|ครึ่ง|หนึ่ง|สอง|สาม|สี่|ห้า|หก|เจ็ด|แปด|เก้า|สิบ|ร้อย|\b(?:half|one|two|three|four|five))\s*(?:-|–|ถึง|to|a|an)?\s*(?:\d[\d.,]*)?\s*"
 DOSE_RE = re.compile(
     _NUM + r"(?:มล|มิลลิลิตร|ซีซี|กรัม|กก|กิโลกรัม|ช้อน|ลิตร|ฝา|(?:ml|cc|g|kg|l|grams?|milli\w+|lit(?:er|re)s?|tbsp|tsp|tablespoons?|teaspoons?|spoons?|caps?)\b)"
     + r"|(?:พ่น|เก็บ|spray|harvest)[^\n]{0,80}?" + _NUM + r"(?:วัน|สัปดาห์|อาทิตย์|days?\b|weeks?\b)"
-    + r"|" + _NUM + r"(?:วัน|สัปดาห์|อาทิตย์|days?\b|weeks?\b)[^\n]{0,80}?(?:พ่น|เก็บ|spray|harvest)",
+    + r"|" + _NUM + r"(?:วัน|สัปดาห์|อาทิตย์|days?\b|weeks?\b)[^\n]{0,80}?(?:พ่น|เก็บ|spray|harvest)"
+    + r"|\b1\s*(?::|ต่อ|to)\s*\d{2,}|\d\s*ppm\b",
     re.I,
 )
+# Fixed replies: advice about poisoning must not depend on what a language model happens to write
+POISON_RE = re.compile(
+    r"(?:กิน|ดื่ม|กลืน|สูด|ดม)(?:เอา)?(?:ยา|สาร|น้ำยา)|กลืน|(?:ยา|สาร|เผลอ|กระเด็น)[^\n]{0,20}(?:เข้าตา|เข้าปาก|โดนตา|กิน|ดื่ม)"
+    r"|เวียนหัว|คลื่นไส้|อาเจียน|ตาพร่า|หายใจไม่ออก|หมดสติ|แพ้ยา"
+    r"|swallow|ingest|\bdrank\b|\b(?:in|into|on) (?:my|his|her|their) (?:eyes?|mouth|skin)|dizzy|nause|vomit|poisoned|poisoning",
+    re.I,
+)
+POISON_ADVICE = {
+    "th": "ถ้ามีคนกิน สูดดม หรือโดนสารเคมี โทร 1669 ทันที หรือปรึกษาศูนย์พิษวิทยารามาธิบดี โทร 1367 ได้ตลอด 24 ชั่วโมงครับ\nระหว่างรอ ให้ออกจากจุดที่พ่นยา ถ้าโดนตาหรือผิวหนังให้ล้างด้วยน้ำสะอาดมากๆ และเก็บขวดหรือฉลากยาไว้ให้แพทย์ดูครับ",
+    "en": "If someone swallowed, breathed in or was splashed by a chemical, call 1669 (Thailand emergency) now, or the Ramathibodi Poison Center at 1367, open 24 hours.\nMeanwhile, move away from the sprayed area, rinse eyes or skin with plenty of clean water, and keep the bottle or label to show the doctor.",
+}
+
+
+def mentioned_disease(question: str) -> str | None:
+    q = question.lower()
+    for key, d in DISEASES.items():
+        name_th = re.sub(r"^โรค(ผลเน่า)?|น้อยหน่า$", "", d["short_th"].split(" (")[0])
+        if any(name in q for name in (name_th, key.lower(), d["name_en"].lower())):
+            return key
+    return None
 
 
 def answer_farmer_question(question: str, disease_id: str | None = None, lang: str = "th") -> str:
-    d = DISEASES.get(disease_id) if disease_id else None
+    question = question[:500]
+    if POISON_RE.search(question):
+        return POISON_ADVICE["en" if (lang or "").strip().lower() == "en" else "th"]
+    # A disease named in the question beats the one from the last scan
+    d = DISEASES.get(mentioned_disease(question) or disease_id or "")
     is_en = (lang or "").strip().lower() == "en"
     advice = LABEL_ADVICE_EN if is_en else LABEL_ADVICE_TH
     client = get_gemini_client()
@@ -414,19 +489,30 @@ def answer_farmer_question(question: str, disease_id: str | None = None, lang: s
                 name_en = d.get("name_en") or d["id"] if d else ""
                 drug_en = (d.get("drug_name_en") or d.get("drug_name", "")) if d else ""
                 symptoms_en = (d.get("symptoms_en") or d.get("symptoms", "")) if d else ""
-                ctx = f"Context: The farmer recently detected '{name_en}' (recommended product: {drug_en}, symptoms: {symptoms_en})\n" if d else ""
+                prevention_en = (d.get("prevention_en") or d.get("prevention", "")) if d else ""
+                ctx = f"Context: the disease or result being discussed is '{name_en}' (product: {drug_en or 'none'}, symptoms: {symptoms_en}, care: {prevention_en})\n" if d else ""
                 prompt = (
                     "You are 'Nong Na', NACARE's custard apple orchard care assistant. "
                     "Reply warmly, politely, and concisely (2-5 lines) in simple, easy-to-read English. "
                     "Address the user naturally as 'you'. Never give a mixing rate, amount, or number of days to wait before harvest; say to follow the registered product label or ask an agriculture officer.\n"
+                    "Only help with custard apple. For other plants or topics, say briefly that you can only help with custard apple; never guess a disease or name a product for them.\n"
+                    "You have not seen the photo or the tree: never describe or confirm their condition or ripeness. Photo results are an AI screening that can be wrong.\n"
+                    "Never name a product that is not in the context, and never claim a product resists rain. In rainy weather, spray only when there is time to dry.\n"
+                    "Near harvest or after a recent spray, advise removing diseased fruit first, and not spraying more or selling until the waiting time on the label has passed.\n"
+                    "Paraquat and chlorpyrifos are banned in Thailand; say so if asked.\n"
                     f"{ctx}Farmer's question: {question}"
                 )
             else:
-                ctx = f"บริบท: เกษตรกรเพิ่งตรวจพบ '{d['th']}' (ยาแนะนำ: {d['drug_name']}, อาการ: {d['symptoms']})\n" if d else ""
+                ctx = f"บริบท: โรคหรือผลที่กำลังคุยถึงคือ '{d['th']}' (ยา: {d['drug_name'] or 'ไม่มี'}, อาการ: {d['symptoms']}, การดูแล: {d['prevention']})\n" if d else ""
                 prompt = (
                     "คุณคือ 'น้องหน่า' ผู้ช่วยดูแลสวนน้อยหน่าของ NACARE พูดคุยสุภาพ เป็นกันเอง อบอุ่น อ่านเข้าใจง่าย ตอบกระชับ 2-5 บรรทัด ไม่แข็งทื่อ\n"
                     "ข้อกำหนดการเรียกผู้ใช้: ห้ามเรียกผู้ใช้ว่า คุณลุง คุณป้า คุณพ่อ คุณแม่ หรือคุณพี่ โดยเด็ดขาด ให้ใช้คำว่า 'คุณ' หรือใช้ภาษาไทยที่สุภาพเป็นกลางโดยไม่เดาอายุผู้ใช้\n"
                     "ห้ามบอกอัตราผสม ปริมาณยา หรือจำนวนวันหยุดพ่นก่อนเก็บเกี่ยวเด็ดขาด ให้บอกว่าทำตามฉลากที่ขึ้นทะเบียนหรือถามเจ้าหน้าที่เกษตร\n"
+                    "ช่วยได้เฉพาะเรื่องน้อยหน่า ถ้าถามถึงพืชอื่นหรือเรื่องอื่น ให้บอกสั้นๆ ว่าช่วยได้เฉพาะน้อยหน่า ห้ามเดาโรคหรือบอกชื่อยาให้พืชอื่น\n"
+                    "คุณไม่ได้เห็นรูปหรือต้นจริง ห้ามบรรยายหรือยืนยันสภาพหรือความสุกของผล ผลจากรูปเป็นการคัดกรองด้วย AI ซึ่งผิดได้\n"
+                    "ห้ามบอกชื่อยาหรือสารที่ไม่อยู่ในบริบท และห้ามบอกว่ายาทนฝน ถ้าฝนตกบ่อยให้พ่นเฉพาะช่วงที่มีเวลาให้ยาแห้ง\n"
+                    "ถ้าใกล้เก็บผลหรือเพิ่งพ่นยา ให้แนะนำเก็บผลที่เป็นโรคออกก่อน และอย่าเพิ่งพ่นเพิ่มหรือเก็บขายจนกว่าจะครบระยะเว้นบนฉลาก\n"
+                    "พาราควอตและคลอร์ไพริฟอสห้ามใช้ในไทย ถ้าถูกถามให้บอกว่าห้ามใช้\n"
                     f"{ctx}ข้อความจากเกษตรกร: {question}"
                 )
             resp = client.models.generate_content(model="gemini-3.5-flash-lite", contents=prompt)
@@ -500,10 +586,14 @@ def get_diseases():
     return {"diseases": DISEASES, "seasons": SEASONS}
 
 
-@app.post("/api/predict")
+def jpeg_data_url(jpeg: bytes | None) -> str | None:
+    return f"data:image/jpeg;base64,{base64.b64encode(jpeg).decode()}" if jpeg else None
+
+
+@app.post("/api/predict", dependencies=[Depends(scan_slot)])
 async def predict_endpoint(file: UploadFile = File(...), lang: str = Form("th")):
     lang_norm = "en" if (lang or "").strip().lower() == "en" else "th"
-    image_bytes = await file.read()
+    image_bytes = await read_upload(file, lang_norm)
     local_res = await run_in_threadpool(predict_local, image_bytes, lang_norm)
     disease_id = local_res["disease_id"]
     source = "local_model"
@@ -586,7 +676,8 @@ async def predict_endpoint(file: UploadFile = File(...), lang: str = Form("th"))
         "photo_issue": local_res["photo_issue"],
         "disease": DISEASES[disease_id],
         "top_predictions": local_res["top_predictions"],
-        "heatmap": f"data:image/jpeg;base64,{base64.b64encode(heatmap).decode()}" if heatmap else None,
+        "heatmap": jpeg_data_url((heatmap or {}).get("color")),
+        "heatmap_dim": jpeg_data_url((heatmap or {}).get("dim")),
     }
 
 
@@ -621,19 +712,20 @@ async def feedback_endpoint(
     suggested_id: str | None = Form(None),
     file: UploadFile | None = File(None),
 ):
+    if predicted_id not in DISEASES or (suggested_id and suggested_id not in DISEASES):
+        raise HTTPException(status_code=400, detail="ไม่รู้จักชื่อโรคนี้")
     saved_path = None
     if file is not None:
-        raw = await file.read()
+        raw = await read_upload(file)
         if raw:
             try:
-                with Image.open(io.BytesIO(raw)) as img:
-                    img.verify()
+                photo = await run_in_threadpool(open_photo, raw)
             except (UnidentifiedImageError, OSError) as exc:
                 raise HTTPException(status_code=400, detail="ไฟล์ที่อัปโหลดไม่ใช่รูปภาพที่รองรับ") from exc
             FEEDBACK_IMG_DIR.mkdir(parents=True, exist_ok=True)
             fname = f"{uuid.uuid4().hex}.jpg"
             dest = FEEDBACK_IMG_DIR / fname
-            dest.write_bytes(raw)
+            photo.save(dest, "JPEG", quality=90)
             saved_path = str(dest.relative_to(BACKEND_DIR))
 
     with contextlib.closing(sqlite3.connect(DB_PATH)) as conn, conn:
@@ -662,7 +754,14 @@ def _get_line_session(user_id: str) -> str | None:
         return row[0] if row else None
 
 
-@app.post("/webhook/line")
+LINE_ERROR_REPLY = {
+    "type": "text",
+    "text": "ขออภัยครับ ตอนนี้ระบบตอบไม่ได้ รบกวนส่งรูปหรือข้อความเดิมมาใหม่อีกครั้งนะครับ",
+    "quickReply": default_quick_reply(),
+}
+
+
+@app.post("/webhook/line", dependencies=[Depends(scan_slot)])
 async def line_webhook(request: Request):
     body = await request.body()
     secret = os.getenv("LINE_CHANNEL_SECRET", "").strip()
@@ -738,7 +837,7 @@ async def line_webhook(request: Request):
                                 DISEASES[p["disease_id"]]["short_th"] for p in local_res["top_predictions"]
                             )
                             status = f"⚠️ AI ไม่แน่ใจ อาจเป็น: {guesses}"
-                            note = "ลองถ่ายใหม่ให้ใกล้และชัดขึ้น เห็นรอยผิดปกติเต็มภาพนะครับ"
+                            note = "ลองถ่ายใหม่ให้ชัดขึ้น เห็นทั้งผลหรือทั้งใบเต็มภาพนะครับ"
                     elif other_plant:
                         replies.append({"type": "text", "text": OTHER_PLANT_NOTE["th"], "quickReply": default_quick_reply()})
 
@@ -748,12 +847,12 @@ async def line_webhook(request: Request):
                     if not replies:
                         _set_line_session(session_id, d_id)
                         note = "\n".join(filter(None, [photo_warning, note, SIMILAR_FRUIT_HINT if d_id in SIMILAR_FRUIT else None])) or None
-                        heatmap_url = None
+                        heatmap_urls: dict[str, str] = {}
                         if not confident and d_id == local_res["disease_id"]:
                             heatmap = await run_in_threadpool(make_heatmap, local_res)
                         if heatmap and base_url.startswith("https://"):
-                            heatmap_url = f"{base_url}/api/heatmap/{store_line_heatmap(heatmap)}.jpg"
-                        replies.append(build_diagnosis_flex(DISEASES[d_id], status, note, heatmap_url))
+                            heatmap_urls = {k: f"{base_url}/api/heatmap/{store_line_heatmap(v)}.jpg" for k, v in heatmap.items() if v}
+                        replies.append(build_diagnosis_flex(DISEASES[d_id], status, note, heatmap_urls))
 
                 elif msg_type == "text":
                     text = (msg.get("text") or "").strip()
@@ -775,8 +874,7 @@ async def line_webhook(request: Request):
                             _set_line_session(session_id, target)
                             replies.append(build_diagnosis_flex(DISEASES[target]))
                     if not replies:
-                        matched_id = next((k for k in DISEASES if k in text), None) or _get_line_session(session_id)
-                        ans = await run_in_threadpool(answer_farmer_question, text, matched_id, "th")
+                        ans = await run_in_threadpool(answer_farmer_question, text, _get_line_session(session_id), "th")
                         replies.append({"type": "text", "text": ans, "quickReply": default_quick_reply()})
                 else:
                     replies.append({
@@ -789,6 +887,8 @@ async def line_webhook(request: Request):
                 await reply_line_messages(reply_token, replies, token)
         except Exception as exc:
             print(f"LINE_EVENT_ERROR: {exc}", flush=True)
+            with contextlib.suppress(Exception):
+                await reply_line_messages(event["replyToken"], [LINE_ERROR_REPLY], token)
 
     return {"status": "ok"}
 

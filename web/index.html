@@ -1092,7 +1092,11 @@
             </div>
             <div id="heatRow" style="display:none; margin-top:9px;">
               <button type="button" class="btn-outline" id="heatBtn" aria-pressed="false"></button>
-              <p id="heatNote" class="muted" style="display:none; margin:6px 0 0; font-size:0.82rem;" data-i18n="heatNote"></p>
+              <div id="heatStyles" class="sample-row" role="group" style="display:none; margin-top:8px;">
+                <button type="button" class="btn-outline" data-heat="color" data-i18n="heatColor"></button>
+                <button type="button" class="btn-outline" data-heat="dim" data-i18n="heatDim"></button>
+              </div>
+              <p id="heatNote" class="muted" style="display:none; margin:6px 0 0; font-size:0.82rem;"></p>
             </div>
             <div class="feedback-inline" id="feedbackRow">
               <span data-i18n="fbPrompt">ผลตรวจนี้:</span>
@@ -1347,7 +1351,7 @@
         levels: {
           high: ["AI มั่นใจ", "ตอนทดสอบกับภาพน้อยหน่า คำตอบระดับนี้ถูกราว 9 ใน 10 ภาพ"],
           mid: ["ค่อนข้างมั่นใจ", "ตอนทดสอบกับภาพน้อยหน่า คำตอบระดับนี้ถูกราว 7 ใน 10 ภาพ ลองเทียบกับอาการด้านล่าง"],
-          low: ["ควรถ่ายซ้ำ", "ตอนทดสอบกับภาพน้อยหน่า คำตอบระดับนี้ถูกไม่ถึงครึ่ง ถ่ายใหม่ให้ใกล้และชัดขึ้นก่อนตัดสินใจ"],
+          low: ["ควรถ่ายซ้ำ", "ตอนทดสอบกับภาพน้อยหน่า คำตอบระดับนี้ถูกไม่ถึงครึ่ง ถ่ายใหม่ให้ชัดขึ้น เห็นทั้งผลหรือทั้งใบเต็มภาพ ก่อนตัดสินใจ"],
           unsure: ["AI ไม่แน่ใจ", ""],
           gemini: ["ตรวจซ้ำด้วย Gemini แล้ว", "AI ตัวแรกไม่มั่นใจ จึงให้ Gemini ช่วยดูอีกครั้ง เรายังไม่ได้วัดว่าถูกบ่อยแค่ไหน ลองเทียบกับอาการด้านล่าง"],
         },
@@ -1356,14 +1360,19 @@
         trustBack: "กลับไปหน้าตรวจ",
         over99: "มากกว่า 99%",
         unsureTitle: "AI ไม่แน่ใจ อาจเป็นอย่างใดอย่างหนึ่งนี้",
-        unsureTip: "ลองถ่ายใหม่ให้ใกล้และชัดขึ้น เห็นรอยผิดปกติเต็มภาพ และอย่าเพิ่งพ่นยาจากผลนี้",
+        unsureTip: "ลองถ่ายใหม่ให้ชัดขึ้น เห็นทั้งผลหรือทั้งใบเต็มภาพ และอย่าเพิ่งพ่นยาจากผลนี้",
         unsureRetake: "ถ่ายใหม่",
         photoDark: "ภาพมืดเกินไป ผลอาจคลาดเคลื่อน ลองถ่ายใหม่ในที่สว่าง",
         photoBlurry: "ภาพเบลอเกินไป ผลอาจคลาดเคลื่อน ลองถือกล้องนิ่งๆ แตะโฟกัสที่แผล แล้วถ่ายใหม่",
-        similarHint: "แอนแทรคโนส แคงเคอร์ และจุดบนผล มีแผลคล้ายกันและ AI สับสนได้ ลองถ่ายแผลใกล้ๆ อีกภาพเพื่อเทียบผล",
+        similarHint: "แอนแทรคโนส แคงเคอร์ และจุดบนผล มีแผลคล้ายกันและ AI สับสนได้ ลองถ่ายอีกมุมให้เห็นทั้งผลและแผลชัดๆ เพื่อเทียบผล",
         heatShow: "ดูจุดที่ AI มอง",
         heatHide: "กลับไปดูรูปเดิม",
-        heatNote: "ส่วนที่สว่างคือจุดที่มีผลต่อคำตอบของ AI มากที่สุด ไม่ใช่ตำแหน่งแผลที่ยืนยันแล้ว",
+        heatColor: "แบบสี",
+        heatDim: "แบบไม่มีสีทับ",
+        heatNote: {
+          color: "สีแดงคือจุดที่มีผลต่อคำตอบของ AI มากที่สุด ไม่ใช่ตำแหน่งแผลที่ยืนยันแล้ว",
+          dim: "ส่วนที่สว่างคือจุดที่มีผลต่อคำตอบของ AI มากที่สุด ไม่ใช่ตำแหน่งแผลที่ยืนยันแล้ว",
+        },
         lblSymptoms: "อาการสังเกต",
         lblPrevention: "สาเหตุและการป้องกัน",
         lblTreatment: "แนวทางใช้ยา / สารชีวภัณฑ์",
@@ -1439,7 +1448,7 @@
         levels: {
           high: ["AI is confident", "In testing with custard apple photos, answers at this level were right about 9 times in 10."],
           mid: ["Fairly confident", "In testing with custard apple photos, answers at this level were right about 7 times in 10. Compare with the symptoms below."],
-          low: ["Retake advised", "In testing with custard apple photos, answers at this level were right less than half the time. Take a closer, sharper photo before deciding."],
+          low: ["Retake advised", "In testing with custard apple photos, answers at this level were right less than half the time. Take a sharper photo with the whole fruit or leaf filling the frame before deciding."],
           unsure: ["AI is not sure", ""],
           gemini: ["Double-checked by Gemini", "The first AI was not confident, so Gemini took a second look. We have not measured how often this is right. Compare with the symptoms below."],
         },
@@ -1448,14 +1457,19 @@
         trustBack: "Back to scan",
         over99: "over 99%",
         unsureTitle: "The AI is not sure. It could be one of these",
-        unsureTip: "Retake the photo closer and sharper, with the damage filling the frame. Do not spray based on this result yet.",
+        unsureTip: "Retake a sharper photo with the whole fruit or leaf filling the frame. Do not spray based on this result yet.",
         unsureRetake: "Retake photo",
         photoDark: "This photo is too dark, so the result may be wrong. Retake it in brighter light.",
         photoBlurry: "This photo is too blurry, so the result may be wrong. Hold the phone still, tap to focus on the damage, and retake it.",
-        similarHint: "Anthracnose, canker and fruit spot look alike and the AI can mix them up. Take another close-up of the damage to compare.",
+        similarHint: "Anthracnose, canker and fruit spot look alike and the AI can mix them up. Take another angle showing the whole fruit and the damage clearly to compare.",
         heatShow: "See where the AI looked",
         heatHide: "Back to the photo",
-        heatNote: "The bright part influenced the AI's answer most. It is not a confirmed lesion location.",
+        heatColor: "Colour",
+        heatDim: "No colour on top",
+        heatNote: {
+          color: "Red marks what influenced the AI's answer most. It is not a confirmed lesion location.",
+          dim: "The bright part influenced the AI's answer most. It is not a confirmed lesion location.",
+        },
         lblSymptoms: "Symptoms",
         lblPrevention: "Cause & Prevention",
         lblTreatment: "Treatment (Fungicide / Bio-control)",
@@ -1957,12 +1971,17 @@
           signal: predictAbortController.signal,
         });
         if (reqId !== predictReqId) return;
-        if (!res.ok) throw new Error("predict_failed");
+        const badPhoto = res.status === 400 || res.status === 413;
+        if (!res.ok && !badPhoto) throw new Error("predict_failed");
         const data = await res.json();
         if (reqId !== predictReqId) return;
         dropzone.classList.remove("loading");
         statusState = "ready";
         statusBanner.textContent = t().statusReady;
+        if (badPhoto) {
+          showScanError(data.detail);
+          return;
+        }
         if (!data.is_custard_apple || !data.disease_id || !DISEASES[data.disease_id]) {
           showScanError(photoIssueText(data.photo_issue) || data.note || t().notCustardApple);
           return;
@@ -1970,7 +1989,7 @@
         dropzone.classList.add("done");
         setTimeout(() => dropzone.classList.remove("done"), 1600);
         showResult(data.disease_id, previewUrl, data.confidence_pct, data.note, {
-          heatmap: data.heatmap,
+          heatmap: data.heatmap && { color: data.heatmap, dim: data.heatmap_dim || data.heatmap },
           level: data.confidence_level,
           photoIssue: data.photo_issue,
           top: data.low_confidence && data.source === "local_model" ? data.top_predictions : null,
@@ -2075,7 +2094,7 @@
         countFrame = requestAnimationFrame(tick);
       }
 
-      document.getElementById("heatBtn").textContent = heatOn ? t().heatHide : t().heatShow;
+      refreshHeatmap();
       document.getElementById("resSymptoms").textContent = dt.symptoms;
       document.getElementById("resPrevention").textContent = dt.prevention;
       document.getElementById("resTreatment").textContent = dt.treatment;
@@ -2089,12 +2108,18 @@
       }
     }
 
-    let currentImg = "", currentHeatmap = null, heatOn = false;
+    let currentImg = "", currentHeatmap = null, heatOn = false, heatStyle = "color";
     function refreshHeatmap() {
       document.getElementById("resImg").src = currentImg;
-      if (currentHeatmap) document.getElementById("heatImg").src = currentHeatmap;
+      if (currentHeatmap) document.getElementById("heatImg").src = currentHeatmap[heatStyle];
       document.getElementById("photoStack").classList.toggle("heat", heatOn);
       document.getElementById("heatRow").style.display = currentHeatmap ? "block" : "none";
+      document.getElementById("heatStyles").style.display = heatOn ? "" : "none";
+      document.querySelectorAll("[data-heat]").forEach((b) => {
+        b.classList.toggle("selected", b.dataset.heat === heatStyle);
+        b.setAttribute("aria-pressed", String(b.dataset.heat === heatStyle));
+      });
+      document.getElementById("heatNote").textContent = t().heatNote[heatStyle];
       document.getElementById("heatNote").style.display = heatOn ? "block" : "none";
       const btn = document.getElementById("heatBtn");
       btn.textContent = heatOn ? t().heatHide : t().heatShow;
@@ -2105,6 +2130,11 @@
       heatOn = !heatOn;
       refreshHeatmap();
     });
+
+    document.querySelectorAll("[data-heat]").forEach((b) => b.addEventListener("click", () => {
+      heatStyle = b.dataset.heat;
+      refreshHeatmap();
+    }));
 
     function showResult(key, imgSrc, customConf, extraNote, opts = {}) {
       const shouldSave = opts.saveToHistory !== false;
@@ -2125,7 +2155,6 @@
       currentImg = imgSrc;
       currentHeatmap = opts.heatmap || null;
       heatOn = false;
-      refreshHeatmap();
 
       document.getElementById("fbYes").classList.remove("picked");
       document.getElementById("fbNo").classList.remove("picked");

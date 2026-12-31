@@ -4,6 +4,7 @@
 https://www.khaosod.co.th/sentangsedtee/?p=29431
 ใบยาว 5-17 ซม. กว้าง 2-6 ซม. เรียงสลับสองแถว https://apps.lucidcentral.org/rainforest/text/entities/Annona_squamosa.htm
 ทดสอบ: python ml/orchard/tree.py [ภาพร่าง.png]"""
+import math
 import sys
 
 import numpy as np
@@ -16,12 +17,14 @@ KIND_P = np.array([0.18, 0.18, 0.18, 0.18, 0.175, 0.045, 0.015, 0.045])  # ส�
 
 
 def unit(v):
+    if v.ndim == 1:  # เวกเตอร์เดี่ยวถูกเรียกหลายแสนครั้ง
+        return v / max(math.sqrt(v @ v), 1e-9)
     return v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9)
 
 
 def side_axes(t):
-    a = unit(np.cross(t, UP if abs(t[2]) < 0.9 else np.array([1.0, 0, 0])))
-    return a, np.cross(t, a)
+    x, y, z = t.tolist(); p, q, r = (y, -x, 0.0) if abs(z) < 0.9 else (0.0, z, -y); k = max(math.sqrt(p * p + q * q + r * r), 1e-9); p, q, r = p / k, q / k, r / k
+    return np.array([p, q, r]), np.array([y * r - z * q, z * p - x * r, x * q - y * p])
 
 
 def grow(rng, p, d, length, r0, r1, up=0.0, droop=0.0, wobble=0.07, step=0.04):
@@ -85,10 +88,13 @@ def skeleton(rng):
     return out
 
 
-def tubes(branches, rng):
+def tubes(branches, rng, sides=None):
+    """sides = จำนวนเหลี่ยมของท่อ ไม่ใส่ = ละเอียดตามขนาดกิ่ง ต่ำกว่า 6 = รุ่นเบา ลดจุดตามยาวเหลือหนึ่งในสามด้วย"""
     V, F, C, off = [], [], [], 0
     for p, r, level in branches:
-        n = {0: 28, 1: 20, 2: 16, 3: 12, 5: 16}.get(level, 10)
+        if sides and sides < 6:
+            pick = np.r_[0:len(p) - 1:3, len(p) - 1]; p, r = p[pick], r[pick]
+        n = 3 if sides and sides < 6 and level == 4 else sides or {0: 28, 1: 20, 2: 16, 3: 12, 5: 16}.get(level, 10)
         if level == 5:  # หน้าตัดเรียบของตอ
             p, r = np.vstack([p, p[-1:] + 1e-4]), np.r_[r, r[-1] * 0.05]
         t = unit(np.gradient(p[:, :], axis=0)); a, _ = side_axes(t[0]); ring = np.linspace(0, 2 * np.pi, n, endpoint=False)
@@ -130,7 +136,7 @@ def leaf_frames(branches, rng, density):
 
 def leaves(fr, rng, lod=1):
     """แต่ละใบโค้ง บิด พับ และเป็นคลื่นไม่ซ้ำกัน สีใน c เป็นตัวคูณสีผิวใบ"""
-    f, n, L, young = fr["f"], fr["n"], fr["size"], fr["young"]; N = len(L); T, C = LEAF_T[::lod], LEAF_C[::lod]; R, K = len(T), len(C)
+    f, n, L, young = fr["f"], fr["n"], fr["size"], fr["young"]; N = len(L); T, C = LEAF_T[::lod], LEAF_C[::2 * lod if lod > 1 else 1]; R, K = len(T), len(C)
     ex = lambda x: x[:, None, None]; u = lambda a, b: ex(rng.uniform(a, b, N)); g = lambda m, sd, lo, hi: ex(np.clip(rng.normal(m, sd, N), lo, hi))
     t, c = T[None, :, None], C[None, None]; s = np.cross(f, n)
     a, b = g(0.6, 0.05, 0.48, 0.72), g(0.78, 0.07, 0.62, 0.95); tm = a / (a + b); W = ex(L) * g(0.2, 0.018, 0.155, 0.245)
@@ -154,42 +160,47 @@ def leaves(fr, rng, lod=1):
     return {"v": v.reshape(-1, 3), "f": faces, "c": np.c_[np.repeat(np.clip(tint, 0.3, 3), R * K, 0), np.ones(N * R * K)], "uv": np.c_[uu.ravel(), vv.ravel()], "torn": np.repeat(kind == 7, (R - 1) * (K - 1))}
 
 
-def petioles(fr, rng, sides=7):
+def petioles(fr, rng, sides=7, rings=7):
     """ก้านใบเป็นท่อโค้งจริง โคนป่อง"""
-    q = np.linspace(0, 1, 7)[None, :, None]; A, B, E = (fr[k][:, None] for k in ("node", "bend", "base")); E = E + fr["f"][:, None] * 0.0015
+    q = np.linspace(0, 1, rings)[None, :, None]; A, B, E = (fr[k][:, None] for k in ("node", "bend", "base")); E = E + fr["f"][:, None] * 0.0015
     p = (1 - q) ** 2 * A + 2 * q * (1 - q) * B + q ** 2 * E; t = unit(2 * (1 - q) * (B - A) + 2 * q * (E - B)); a = unit(np.cross(t, fr["n"][:, None])); b = np.cross(t, a)
     r = (fr["size"] / 0.12)[:, None] * (0.00072 + 0.00045 * np.exp(-q[0, :, 0] / 0.13))[None]; w = np.linspace(0, 2 * np.pi, sides, endpoint=False)
     v = p[:, :, None] + r[..., None, None] * (np.cos(w)[:, None] * a[:, :, None] + np.sin(w)[:, None] * b[:, :, None]); N, R = v.shape[:2]
     i, k = np.meshgrid(np.arange(R - 1), np.arange(sides), indexing="ij"); i, k = i.ravel(), k.ravel(); k2 = (k + 1) % sides
-    f = (np.c_[i * sides + k, i * sides + k2, (i + 1) * sides + k2, (i + 1) * sides + k][None] + (np.arange(N) * R * sides)[:, None, None]).reshape(-1, 4)
+    f = (np.c_[i * sides + k, i * sides + k2, (i + 1) * sides + k2, (i + 1) * sides + k][None] + (np.arange(N) * R * sides)[:, None, None])[:, ::2 if sides == 2 else 1].reshape(-1, 4)  # 2 เหลี่ยม = แผ่นเดียว ใช้กับรุ่นเบา
     col = np.array([0.2, 0.25, 0.06]) * rng.uniform(0.75, 1.2, (N, 1)); return {"v": v.reshape(-1, 3), "f": f, "c": np.c_[np.repeat(col, R * sides, 0), np.ones(N * R * sides)]}
 
 
-def fruit_mesh(seed, res=96):
-    """ผลรัศมี 1 ห้อยลง ขั้วอยู่ที่ z = +1 ตาผลเป็นผิวจริง ไม่ใช่ลายหลอก"""
-    rng = np.random.default_rng(seed)
+def cube_sphere(res):
+    """ทรงกลมรัศมี 1 จากลูกบาศก์ ช่องสี่เหลี่ยมล้วนและขนาดใกล้กัน"""
     g = np.tan(np.linspace(-np.pi / 4, np.pi / 4, res + 1)); a, b = np.meshgrid(g, g, indexing="ij"); one = np.ones_like(a)
     faces6 = [np.dstack(x) for x in ((one, a, b), (-one, b, a), (b, one, a), (a, -one, b), (a, b, one), (b, a, -one))]
     d = unit(np.vstack([x.reshape(-1, 3) for x in faces6]))
     n1 = res + 1; i, k = np.meshgrid(np.arange(res), np.arange(res), indexing="ij"); q = (i * n1 + k).ravel()
     f = np.vstack([np.c_[q, q + n1, q + n1 + 1, q + 1] + m * n1 * n1 for m in range(6)])
-    _, first, inv = np.unique(np.round(d, 6), axis=0, return_index=True, return_inverse=True); d = d[first]; f = inv.ravel()[f]
-    N = int(rng.integers(50, 64)); z = 1 - 2 * (np.arange(N) + 0.5) / N; z = 0.55 * z + 0.45 * np.sin(np.pi / 2 * z); phi = np.arange(N) * GOLDEN; rr = np.sqrt(1 - z * z)
-    cen = unit(np.c_[rr * np.cos(phi), rr * np.sin(phi), z] + rng.normal(0, 0.045, (N, 3)))
+    _, first, inv = np.unique(np.round(d, 6), axis=0, return_index=True, return_inverse=True)
+    return d[first], inv.ravel()[f]
+
+
+def fruit_mesh(seed, res=96):
+    """ผลรัศมี 1 ห้อยลง ขั้วอยู่ที่ z = +1 ตาผลเป็นผิวจริง ไม่ใช่ลายหลอก"""
+    rng = np.random.default_rng(seed); d, f = cube_sphere(res)
+    N = int(rng.integers(84, 104)); z = 1 - 2 * (np.arange(N) + 0.5) / N; z = 0.55 * z + 0.45 * np.sin(np.pi / 2 * z); phi = np.arange(N) * GOLDEN; rr = np.sqrt(1 - z * z)
+    cen = unit(np.c_[rr * np.cos(phi), rr * np.sin(phi), z] + rng.normal(0, 0.036, (N, 3)))
     bend = d + 0.035 * np.sin(5 * d[:, [1, 2, 0]] + rng.uniform(0, 6.28, 3)) + 0.018 * np.sin(13 * d[:, [2, 0, 1]] + rng.uniform(0, 6.28, 3))  # ให้ร่องคดเล็กน้อย
-    dist = np.linalg.norm(bend[:, None] - cen[None], axis=2); near = np.argsort(dist, axis=1)[:, :2]; k = np.arange(len(d)); own = near[:, 0]
-    d1, d2 = dist[k, own], dist[k, near[:, 1]]; e = (d2 ** 2 - d1 ** 2) / (2 * np.linalg.norm(cen[own] - cen[near[:, 1]], axis=1)); size = 1.9 / N ** 0.5
-    groove = 1 - np.exp(-((e / 0.055) ** 1.2)); dome = np.sqrt(np.clip(1 - (d1 / (1.5 * size)) ** 2, 0, 1)); lip = np.clip((cen[own, 2] - d[:, 2]) / size, -1, 1)
-    r = 0.80 + 0.085 * groove + (0.13 + 0.03 * lip) * dome * groove * (1 + rng.normal(0, 0.16, N)[own])
-    r += 0.03 * np.sin(2 * np.arctan2(d[:, 1], d[:, 0]) + rng.uniform(0, 6.28)) - 0.2 * np.exp(-(1 - d[:, 2]) / 0.045) + 0.006 * np.sin(17 * d[:, 0] + 2) * np.sin(19 * d[:, 1]) * np.sin(16 * d[:, 2] + 1)
+    dist = np.linalg.norm(bend[:, None] - cen[None], axis=2); near = np.argsort(dist, axis=1)[:, :6]; own = near[:, 0]; size = 1.9 / N ** 0.5; dn = np.take_along_axis(dist, near, 1); d1 = dn[:, 0]
+    e = (dn[:, 1:] ** 2 - d1[:, None] ** 2) / (2 * np.linalg.norm(cen[near[:, 1:]] - cen[own][:, None], axis=2)); e = np.maximum(-np.log(np.exp(-e * 16 / size).sum(1)) * size / 16, 0)  # ระยะถึงร่อง รวมหลายร่องแบบนุ่ม มุมตาผลจึงมน
+    dome = np.sqrt(np.clip(1 - (d1 / (1.2 * size)) ** 2, 0, 1)); lip = np.clip((cen[own, 2] - d[:, 2]) / size, -1, 1); edge = np.clip(e / (0.62 * size), 0, 1); groove = np.sqrt(1 - (1 - edge) ** 2)  # นูนโค้งจากร่องแบบหมอน
+    r = 0.82 + 0.035 * groove + (0.14 + 0.025 * lip) * dome * groove * (1 + rng.normal(0, 0.14, N)[own])
+    r += 0.03 * np.sin(2 * np.arctan2(d[:, 1], d[:, 0]) + rng.uniform(0, 6.28)) - 0.2 * np.exp(-(1 - d[:, 2]) / 0.045) 
     v = d * r[:, None] * [1, 1, 0.97]; v[:, :2] *= (1 + 0.09 * d[:, 2:3])
     mix = lambda A, B, m: A + (np.asarray(B) - A) * np.clip(m, 0, 1)[:, None]
-    col = mix(np.tile([0.045, 0.05, 0.02], (len(d), 1)), [0.21, 0.27, 0.075], e / 0.05) * (1 + rng.normal(0, 0.08, N))[own][:, None]
+    col = mix(np.tile([0.07, 0.09, 0.028], (len(d), 1)), [0.205, 0.275, 0.085], e / (0.3 * size)) * (1 + rng.normal(0, 0.08, N))[own][:, None]
     return {"v": v, "f": f, "c": np.c_[np.clip(col, 0.01, 1), np.clip(groove * (0.35 + 0.65 * dome), 0, 1)]}  # ช่องที่ 4 = ความนูนของตา ใช้วางนวล
 
 
 def build(seed=1, height=2.6, crown=3.0, density=1.0, fruits=24, lod=1):
-    """คืน wood, leaves, petioles และ fruits = รายการ (ตำแหน่ง, แกน 3x3 คูณรัศมี, แบบผล 0-3)"""
+    """lod = 1 ละเอียด, 4 รุ่นเบาสำหรับเปิดหมุนดูทั้งสวน; คืน wood, leaves, petioles และ fruits = รายการ (ตำแหน่ง, แกน 3x3 คูณรัศมี, แบบผล 0-3)"""
     rng = np.random.default_rng(seed)
     best = (-1, None)
     for _ in range(60):  # สุ่มโครงหลายแบบ เลือกอันที่พุ่มแผ่รอบต้นเท่ากันที่สุด
@@ -223,7 +234,7 @@ def build(seed=1, height=2.6, crown=3.0, density=1.0, fruits=24, lod=1):
         cs, rs = np.array([x[0] for x in placed]), np.array([x[2] for x in placed])
         keep &= (np.minimum(np.linalg.norm(mid[:, None] - cs, axis=2), np.linalg.norm(fr["base"][:, None] - cs, axis=2)) > rs * 1.35).all(1)
     fr = {k: x[keep] for k, x in fr.items()}
-    return {"wood": tubes(sk + stalks, rng), "leaves": leaves(fr, rng, lod), "petioles": petioles(fr, rng), "fruits": [(c, m, k) for c, m, _, k in placed], "frames": fr}
+    return {"wood": tubes(sk + stalks, rng, None if lod == 1 else 5), "leaves": leaves(fr, rng, lod), "petioles": petioles(fr, rng) if lod == 1 else petioles(fr, rng, 2, 2), "fruits": [(c, m, k) for c, m, _, k in placed], "frames": fr}
 
 
 def sketch(tr, path, view=(1, -0.25), focus=None, span=3.4, size=900):
@@ -245,12 +256,17 @@ def sketch(tr, path, view=(1, -0.25), focus=None, span=3.4, size=900):
     im.save(path)
 
 
+def check(seed, H, W):
+    tr = build(seed, H, W); m = tr["leaves"]; L = m["v"]; L4 = build(seed, H, W, lod=4)["leaves"]["v"]; n, width = len(tr["frames"]["size"]), np.ptp(L[:, :2], axis=0)
+    assert np.allclose(L.reshape(n, 25, 9, 3)[:, ::4, ::8], L4.reshape(n, 7, 2, 3), atol=0.02)  # เมล็ดสุ่มเดิมได้ต้นเดิม
+    assert abs(L[:, 2].max() - H) < 0.25 and L[:, 2].min() > 0 and (width < W + 0.15).all() and (width > W * 0.8).all(), (L[:, 2].min(), L[:, 2].max(), width)
+    assert 0.05 <= tr["frames"]["size"].min() and tr["frames"]["size"].max() <= 0.17 and len(tr["fruits"]) == 24 and 0 <= m["uv"].min() and m["uv"].max() <= 1
+    for x in (tr["wood"], m, tr["petioles"], fruit_mesh(seed)):
+        assert np.isfinite(x["v"]).all() and x["f"].min() == 0 and x["f"].max() < len(x["v"]) and len(x["c"]) == len(x["v"])
+    return f"แบบ {seed}: สูง {L[:, 2].max():.2f} กว้าง {width.round(2)} ม. ใบ {n} ผล {len(tr['fruits'])} หน้า {sum(len(tr[k]['f']) for k in ('wood', 'leaves', 'petioles')):,}"
+
+
 if __name__ == "__main__":
-    for seed, H, W in ((1, 2.6, 3.0), (2, 2.2, 2.6), (3, 3.0, 3.4)):
-        tr = build(seed, H, W); m = tr["leaves"]; L = m["v"]; L4 = build(seed, H, W, lod=4)["leaves"]["v"]; n, width = len(tr["frames"]["size"]), np.ptp(L[:, :2], axis=0)
-        assert np.allclose(L.reshape(n, 25, 9, 3)[:, ::4, ::4], L4.reshape(n, 7, 3, 3), atol=0.02)  # เมล็ดสุ่มเดิมได้ต้นเดิม
-        assert abs(L[:, 2].max() - H) < 0.25 and L[:, 2].min() > 0 and (width < W + 0.15).all() and (width > W * 0.8).all(), (L[:, 2].min(), L[:, 2].max(), width)
-        assert 0.05 <= tr["frames"]["size"].min() and tr["frames"]["size"].max() <= 0.17 and len(tr["fruits"]) == 24 and 0 <= m["uv"].min() and m["uv"].max() <= 1
-        for x in (tr["wood"], m, tr["petioles"], fruit_mesh(seed)):
-            assert np.isfinite(x["v"]).all() and x["f"].min() == 0 and x["f"].max() < len(x["v"]) and len(x["c"]) == len(x["v"])
-        print(f"แบบ {seed}: สูง {L[:, 2].max():.2f} กว้าง {width.round(2)} ม. ใบ {n} ผล {len(tr['fruits'])} หน้า {sum(len(tr[k]['f']) for k in ('wood', 'leaves', 'petioles')):,}")
+    from concurrent.futures import ProcessPoolExecutor
+    with ProcessPoolExecutor(3) as pool:
+        print(*pool.map(check, (1, 2, 3), (2.6, 2.2, 3.0), (3.0, 2.6, 3.4)), sep="\n")

@@ -7,8 +7,8 @@ import experiment_9class as E
 from analyze_cv import SICK
 
 arm, seed = sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 42
-cfg, size, side, _ = E.setup(arm); cfg.pop("new2"); assert side == 256, "mask เตรียมไว้ที่ 256"
-classes, fs, X, y, fold, _, N, src = E.dataset(side); M = E.load_masks(fs); has = (M.flatten(1).float().mean(1) > 0).numpy()
+cfg, size, side, _ = E.setup(arm); cfg.pop("new2"); cleaned = cfg.pop("clean"); assert side == 256, "mask เตรียมไว้ที่ 256"
+classes, fs, X, y, fold, _, N, src = E.dataset(side, cleaned); M = E.load_masks(fs); has = (M.flatten(1).float().mean(1) > 0).numpy()
 gauss = lambda x, s: F.conv2d(F.pad(x, (3 * s,) * 4, mode="reflect").flatten(0, 1)[:, None], k(s)).view(x.shape)
 def k(s): g = torch.exp(-torch.arange(-3 * s, 3 * s + 1).float() ** 2 / (2 * s * s)); g /= g.sum(); return (g[:, None] * g)[None, None]
 def far(x, n): return F.interpolate(F.interpolate(x, n, mode="area"), side, mode="bilinear")

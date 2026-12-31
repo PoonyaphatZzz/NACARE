@@ -4,7 +4,7 @@
                   ภาพถ่ายต่อเนื่องอยู่ฝั่งเดียวกัน และแต่ละ fold กันแหล่ง "ไม่ใช่น้อยหน่า" ไว้ทั้งแหล่ง
   final ARM       เทรนด้วยภาพทั้งหมด -> ml/weights_ARM/
 """
-import json, os, re, sys, time
+import csv, json, os, re, sys, time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -20,7 +20,8 @@ NEW = ROOT / "Dataset_New"
 NEG_SOURCES = ["Zenodo_FieldVitis", "Zenodo_GuavaPsyllid", "Mendeley_SoursopBD", "Mendeley_Soil", "Kaggle_IntelScenes"]
 NEG, EPOCHS, BATCH, BLOCKS, GAP, DUP = 8, 10, 32, 20, 3, 0.90
 ARMS = {"base8": {"k": 8}, "neg9": {}, "neg9aug": {"strong": True}, "res320": {"size": 320}, "effb0": {"arch": "efficientnet_b0"}, "bgswap": {"bg": True},
-        "data2": {"new2": True}, "data2_res320": {"new2": True, "size": 320}, "data2_bgswap": {"new2": True, "bg": True}, "data2_effb0": {"new2": True, "arch": "efficientnet_b0"}}
+        "data2": {"new2": True}, "data2_res320": {"new2": True, "size": 320}, "data2_bgswap": {"new2": True, "bg": True}, "data2_effb0": {"new2": True, "arch": "efficientnet_b0"},
+        "clean_base8": {"k": 8, "clean": True}, "clean_neg9": {"clean": True}, "clean_data2": {"new2": True, "clean": True}}
 EXT = {".jpg", ".jpeg", ".png", ".webp"}
 dev = "cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu"
 MEAN = torch.tensor([.485, .456, .406], device=dev).view(1, 3, 1, 1)
@@ -100,11 +101,22 @@ def thumbs(X):
     a = F.interpolate(X.float().mean(1, keepdim=True), 24, mode="area").flatten(1); a -= a.mean(1, keepdim=True); return F.normalize(a, dim=1).numpy()
 
 
-def dataset(side=256):
+def clean(classes, fs, y, fold, pos):
+    """ml/clean_use.csv: ตัดภาพ drop, เพิ่มภาพ Dataset_New3 และให้ภาพจากรูปหรือผู้ถ่ายเดียวกัน (group) อยู่ fold เดียว"""
+    with open(ROOT / "ml/clean_use.csv", encoding="utf-8") as h: use = {ROOT / r["path"]: r for r in csv.DictReader(h)}
+    new = [p for p, r in use.items() if "Dataset_New3" in p.parts and r["use"] == "keep"]; first = {}
+    rows = [r for r in zip(fs, y, fold, pos) if use.get(r[0], {"use": "keep"})["use"] == "keep"]
+    order = {g: i for i, g in enumerate(dict.fromkeys(use[p]["group"] or p.name for p in new))}
+    rows += [(p, classes.index("Healthy_Fruit"), order[use[p]["group"] or p.name] % 5, 10_000 + 10 * i) for i, p in enumerate(new)]
+    return zip(*[(p, c, first.setdefault(use[p]["group"], f) if p in use and use[p]["group"] else f, q) for p, c, f, q in rows])
+
+
+def dataset(side=256, cleaned=False):
     classes = sorted(d.name for d in (ROOT / "Dataset_Clean").iterdir() if d.is_dir()); fs, y, fold, pos = [], [], [], []
     for i, c in enumerate(classes):
         f = images(ROOT / "Dataset_Clean" / c); n = len(f); o = np.random.RandomState(42 + i).permutation(BLOCKS)
         fs += f; y += [i] * n; fold += [int(o[b * BLOCKS // n] % 5) for b in range(n)]; pos += range(n)
+    if cleaned: fs, y, fold, pos = clean(classes, fs, y, fold, pos)
     neg = [images(NEW / s / "Not_Custard_Apple") for s in NEG_SOURCES]
     return classes, fs, load(fs, side), np.array(y), np.array(fold), np.array(pos), load(sum(neg, []), side), np.repeat(range(5), [len(v) for v in neg])
 
@@ -134,13 +146,13 @@ def load_masks(fs):
 
 
 def setup(arm):
-    cfg = dict(ARMS[arm]); size = cfg.get("size", 224); bg = cfg.pop("bg", False); cfg["new2"] = cfg.get("new2", False); side = size * 256 // 224
+    cfg = dict(ARMS[arm]); size = cfg.get("size", 224); bg = cfg.pop("bg", False); cfg["new2"] = cfg.get("new2", False); cfg["clean"] = cfg.get("clean", False); side = size * 256 // 224
     return cfg, size, side, bg
 
 
 def cv(arm, seed=42):
-    cfg, size, side, bg = setup(arm); extra = cfg.pop("new2"); out = ROOT / f"ml/results/cv_{arm}_s{seed}.npz"
-    classes, fs, X, y, fold, pos, N, src = dataset(side); T = thumbs(X if side == 256 else load(fs)); M = load_masks(fs) if bg else None
+    cfg, size, side, bg = setup(arm); extra = cfg.pop("new2"); cleaned = cfg.pop("clean"); out = ROOT / f"ml/results/cv_{arm}_s{seed}.npz"
+    classes, fs, X, y, fold, pos, N, src = dataset(side, cleaned); T = thumbs(X if side == 256 else load(fs)); M = load_masks(fs) if bg else None
     (nf, nfold), (lf, _) = new2("neg"), new2("leaf"); N2, L2 = load(nf, side), load(lf, side)
     ext = {"kolhar_healthy": load(images(NEW / "Figshare_Kolhar_2025/Healthy_Leaves"), side), "soursop_fruit": load(images(NEW / "Roboflow_Soursop/Not_Custard_Apple"), side)}
     res = dict(np.load(out)) if out.exists() else {"classes": classes, "files": [f"{p.parent.name}/{p.name}" for p in fs], "y": y, "fold": fold, "src": src, "neg_sources": NEG_SOURCES}
@@ -162,7 +174,7 @@ def cv(arm, seed=42):
 
 def final(arm):
     sys.path.insert(0, str(Path(__file__).parent)); from export_onnx import NacareOnnxWrapper
-    cfg, size, side, bg = setup(arm); extra = cfg.pop("new2"); classes, fs, X, y, _, _, N, _ = dataset(side); names = classes + ["Not_Custard_Apple"]
+    cfg, size, side, bg = setup(arm); extra = cfg.pop("new2"); classes, fs, X, y, _, _, N, _ = dataset(side, cfg.pop("clean")); names = classes + ["Not_Custard_Apple"]
     W = ROOT / f"ml/weights_{arm}"; W.mkdir(exist_ok=True)
     Xa, ya = torch.cat([X, N]), np.r_[y, np.full(len(N), NEG)]
     if extra: N2, L2 = load(new2("neg")[0], side), load(new2("leaf")[0], side); Xa, ya = torch.cat([Xa, N2, L2]), np.r_[ya, np.full(len(N2), NEG), np.full(len(L2), 4)]

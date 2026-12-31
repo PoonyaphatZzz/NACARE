@@ -14,16 +14,13 @@
       "symptoms_en": "Sunken dark brown to black lesions on fruit skin or young twigs; orange-pink spore masses appear in humid weather, causing mummified fruit rot on the tree.",
       "prevention": "ตัดแต่งกิ่งให้โปร่ง เก็บผลเน่าที่ร่วงไปเผาทำลาย ลดความชื้นสะสมในทรงพุ่ม",
       "prevention_en": "Prune the canopy for airflow, collect and destroy fallen rotted fruit, and reduce humidity buildup.",
-      "treatment": "พ่นสารป้องกันกำจัดเชื้อรา เช่น แมนโคเซบ หรือ อะซอกซีสโตรบิน สลับกลุ่มยา หยุดพ่นก่อนเก็บเกี่ยว 7-14 วัน",
-      "treatment_en": "Rotate fungicides such as Mancozeb or Azoxystrobin. Stop spraying 7-14 days before harvest.",
-      "dose_per_20l": 30,
-      "unit": "กรัม",
-      "spoon_note": "ประมาณ 2-3 ช้อนแกง",
+      "treatment": "พ่นสารป้องกันกำจัดเชื้อรา เช่น แมนโคเซบ หรือ อะซอกซีสโตรบิน สลับกลุ่มยา",
+      "treatment_en": "Rotate fungicides such as Mancozeb or Azoxystrobin.",
       "drug_name": "แมนโคเซบ 80% WP",
       "drug_name_en": "Mancozeb 80% WP",
-      "pre_harvest_days": "7-14 วัน",
-      "pre_harvest_days_en": "7-14 days",
-      "seasons": ["rainy"]
+      "seasons": [
+        "rainy"
+      ]
     },
     "Blank Canker": {
       "id": "Blank Canker",
@@ -41,14 +38,12 @@
       "prevention_en": "Prevent wind-rubbing against branches, bag young fruit early, and prune infected twigs.",
       "treatment": "ใช้สารคอปเปอร์ออกซีคลอไรด์ หรือ คาร์เบนดาซิม พ่นคลุมช่วงแตกใบอ่อนและติดผลเล็ก",
       "treatment_en": "Spray Copper Oxychloride or Carbendazim to protect new leaf flushes and young fruit.",
-      "dose_per_20l": 40,
-      "unit": "กรัม",
-      "spoon_note": "ประมาณ 3-4 ช้อนแกง",
       "drug_name": "คอปเปอร์ออกซีคลอไรด์",
       "drug_name_en": "Copper Oxychloride",
-      "pre_harvest_days": "7-10 วัน",
-      "pre_harvest_days_en": "7-10 days",
-      "seasons": ["cool", "rainy"]
+      "seasons": [
+        "cool",
+        "rainy"
+      ]
     },
     "Diplodia Rot": {
       "id": "Diplodia Rot",
@@ -66,14 +61,11 @@
       "prevention_en": "Harvest carefully to avoid bruising, trim stems cleanly, and keep fruit off bare soil.",
       "treatment": "พ่นป้องกันด้วย คาร์เบนดาซิม หรือ โปรคลอราซ ก่อนเก็บเกี่ยวตามคำแนะนำฉลาก",
       "treatment_en": "Apply preventive Carbendazim or Prochloraz before harvest according to label instructions.",
-      "dose_per_20l": 20,
-      "unit": "มล.",
-      "spoon_note": "ประมาณ 1.3-1.5 ช้อนโต๊ะ",
       "drug_name": "โปรคลอราซ",
       "drug_name_en": "Prochloraz",
-      "pre_harvest_days": "14 วัน",
-      "pre_harvest_days_en": "14 days",
-      "seasons": ["rainy"]
+      "seasons": [
+        "rainy"
+      ]
     },
     "Leaf spot on Leaves": {
       "id": "Leaf spot on Leaves",
@@ -91,14 +83,12 @@
       "prevention_en": "Remove fallen leaves under the tree, fertilize to maintain tree vigor, and prevent waterlogging at the base.",
       "treatment": "พ่นด้วย แมนโคเซบ หรือ คอปเปอร์ไฮดรอกไซด์ เมื่อเริ่มพบจุดบนใบใหม่",
       "treatment_en": "Spray Mancozeb or Copper Hydroxide when spots first appear on new leaves.",
-      "dose_per_20l": 30,
-      "unit": "กรัม",
-      "spoon_note": "ประมาณ 2-3 ช้อนแกง",
       "drug_name": "แมนโคเซบ 80% WP",
       "drug_name_en": "Mancozeb 80% WP",
-      "pre_harvest_days": "7-14 วัน",
-      "pre_harvest_days_en": "7-14 days",
-      "seasons": ["rainy", "cool"]
+      "seasons": [
+        "rainy",
+        "cool"
+      ]
     },
     "Leaf spot on fruit": {
       "id": "Leaf spot on fruit",
@@ -116,14 +106,11 @@
       "prevention_en": "Bag fruit at egg size and prune dense branches blocking sunlight.",
       "treatment": "พ่นสารป้องกันเชื้อราในกลุ่ม อะซอกซีสโตรบิน หรือ แมนโคเซบ ช่วงติดผลอ่อน",
       "treatment_en": "Spray Azoxystrobin or Mancozeb fungicides during early fruit set.",
-      "dose_per_20l": 15,
-      "unit": "มล.",
-      "spoon_note": "ประมาณ 1 ช้อนโต๊ะ",
       "drug_name": "อะซอกซีสโตรบิน",
       "drug_name_en": "Azoxystrobin",
-      "pre_harvest_days": "7-14 วัน",
-      "pre_harvest_days_en": "7-14 days",
-      "seasons": ["rainy"]
+      "seasons": [
+        "rainy"
+      ]
     },
     "Mealy Bug": {
       "id": "Mealy Bug",
@@ -141,14 +128,12 @@
       "prevention_en": "Control carrier ants around the tree trunk and prune heavily infested branches.",
       "treatment": "พ่นน้ำแรงดันสูงล้างร่วมกับ ไวท์ออยล์ หรือ บิวเวอเรีย/บูโพรเฟซิน ช่วงเย็น",
       "treatment_en": "Wash with high-pressure water and spray White Oil, Beauveria bassiana or Buprofezin in the evening.",
-      "dose_per_20l": 40,
-      "unit": "มล.",
-      "spoon_note": "ประมาณ 2.5-3 ช้อนโต๊ะ",
       "drug_name": "ไวท์ออยล์ + สารกำจัดเพลี้ย",
       "drug_name_en": "White Oil + Mealybug Insecticide",
-      "pre_harvest_days": "7 วัน (ไวท์ออยล์ปลอดภัยสูง)",
-      "pre_harvest_days_en": "7 days (White Oil has high safety)",
-      "seasons": ["hot", "cool"]
+      "seasons": [
+        "hot",
+        "cool"
+      ]
     },
     "Healthy_Fruit": {
       "id": "Healthy_Fruit",
@@ -166,13 +151,8 @@
       "prevention_en": "Inspect carpel crevices and leaf undersides 1-2 times per week, and bag fruit to protect against fruit flies and mealybugs.",
       "treatment": "ยังไม่จำเป็นต้องพ่นสารเคมี ดูแลให้น้ำและปุ๋ยตามระยะผลต่อไป",
       "treatment_en": "No chemical spray needed. Continue regular watering and fertilization.",
-      "dose_per_20l": 0,
-      "unit": "",
-      "spoon_note": "",
       "drug_name": "",
       "drug_name_en": "",
-      "pre_harvest_days": "-",
-      "pre_harvest_days_en": "-",
       "seasons": []
     },
     "Healthy_Leaves": {
@@ -191,13 +171,8 @@
       "prevention_en": "Maintain an open canopy and clear weeds around the tree base regularly.",
       "treatment": "ยังไม่จำเป็นต้องพ่นสารเคมี",
       "treatment_en": "No chemical spray needed.",
-      "dose_per_20l": 0,
-      "unit": "",
-      "spoon_note": "",
       "drug_name": "",
       "drug_name_en": "",
-      "pre_harvest_days": "-",
-      "pre_harvest_days_en": "-",
       "seasons": []
     }
   },
@@ -208,7 +183,12 @@
       "name_en": "Rainy Season (May – Oct)",
       "summary": "ความชื้นสูง เชื้อราระบาดง่ายที่สุด โดยเฉพาะแอนแทรคโนส ผลเน่าดิพโพลเดีย และใบจุด",
       "summary_en": "High humidity makes fungal infections spread fastest, especially Anthracnose, Diplodia Rot, and Leaf Spot.",
-      "watch_diseases": ["Anthracnose", "Diplodia Rot", "Leaf spot on fruit", "Leaf spot on Leaves"],
+      "watch_diseases": [
+        "Anthracnose",
+        "Diplodia Rot",
+        "Leaf spot on fruit",
+        "Leaf spot on Leaves"
+      ],
       "tip": "ตัดแต่งกิ่งให้ลมโกรก เก็บผลเน่าที่ร่วงทิ้งนอกสวน และพ่นสารป้องกันเชื้อราสลับกลุ่มช่วงหลังฝนหยุด",
       "tip_en": "Prune for good airflow, remove fallen rotted fruit from the orchard, and rotate protective fungicides after rain stops."
     },
@@ -218,7 +198,11 @@
       "name_en": "Cool Season (Nov – Feb)",
       "summary": "น้ำค้างแรงตอนเช้า อากาศเปลี่ยน ควรระวังโรคแคงเคอร์ ใบจุด และเริ่มตรวจเพลี้ยแป้ง",
       "summary_en": "Heavy morning dew and shifting weather call for vigilance against Black Canker, Leaf Spot, and early Mealybug checks.",
-      "watch_diseases": ["Blank Canker", "Leaf spot on Leaves", "Mealy Bug"],
+      "watch_diseases": [
+        "Blank Canker",
+        "Leaf spot on Leaves",
+        "Mealy Bug"
+      ],
       "tip": "ห่อผลตั้งแต่ขนาดเท่าไข่ไก่ ป้องกันผิวผลเสียดสีกับกิ่งและลดจุดดำแข็ง",
       "tip_en": "Bag fruit at egg size to prevent branch rubbing and reduce hard black lesions."
     },
@@ -228,7 +212,9 @@
       "name_en": "Hot Season (Mar – Apr)",
       "summary": "อากาศร้อนแล้ง เพลี้ยแป้งและมดดำระบาดเร็วมากตามร่องตาน้อยหน่าและยอดอ่อน",
       "summary_en": "Hot, dry weather accelerates Mealybug and black ant outbreaks along carpel crevices and young shoots.",
-      "watch_diseases": ["Mealy Bug"],
+      "watch_diseases": [
+        "Mealy Bug"
+      ],
       "tip": "คุมมดดำบริเวณโคนต้น ฉีดน้ำล้างร่องตา หรือพ่นไวท์ออยล์/บิวเวอเรียช่วงเย็นแดดอ่อน",
       "tip_en": "Control black ants at the trunk base, wash carpel crevices with water, or spray White Oil / Beauveria bassiana in the cool evening."
     }

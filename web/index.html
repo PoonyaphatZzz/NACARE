@@ -558,26 +558,7 @@
       padding: 15px;
       margin-top: 14px;
     }
-    .calc-title {
-      display: block;
-      font-size: 0.95rem;
-      font-weight: 700;
-      color: var(--green);
-      margin-bottom: 10px;
-    }
-    .calc-controls {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      align-items: center;
-      margin-bottom: 10px;
-    }
-    .custom-liter-wrap {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-    }
-    input[type="number"], input[type="text"] {
+    input[type="text"] {
       font: inherit;
       padding: 9px 12px;
       min-height: 40px;
@@ -587,28 +568,10 @@
       color: var(--text);
       min-width: 0;
     }
-    input[type="number"]:focus, input[type="text"]:focus {
+    input[type="text"]:focus {
       outline: 2px solid rgba(45, 106, 79, 0.25);
       border-color: var(--green-mid);
     }
-    .calc-result {
-      background: var(--surface);
-      border: 1px solid var(--green-border);
-      border-radius: 10px;
-      padding: 10px 13px;
-      font-size: 1rem;
-      font-weight: 700;
-      color: var(--green);
-      transition: background 0.18s ease, transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-    .calc-result.pop {
-      animation: calcPop 0.24s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-    @keyframes calcPop {
-      0% { transform: scale(0.985); background: #DCFCE7; }
-      100% { transform: scale(1); background: var(--surface); }
-    }
-
     /* Follow-up Chat */
     .chat-box {
       border-top: 1px solid var(--border);
@@ -1046,18 +1009,7 @@
               </div>
             </div>
 
-            <div id="calcBox" class="calc-box">
-              <span class="calc-title" data-i18n="calcTitle">คำนวณปริมาณผสมยาต่อขนาดถังพ่น</span>
-              <div class="calc-controls">
-                <button type="button" class="btn-outline tank-btn selected" data-liters="20" data-i18n="tank20">ถัง 20 ลิตร</button>
-                <button type="button" class="btn-outline tank-btn" data-liters="200" data-i18n="tank200">ถัง 200 ลิตร</button>
-                <div class="custom-liter-wrap">
-                  <input type="number" id="customLiters" min="1" max="5000" value="20" style="width:92px;" aria-label="ปริมาตรน้ำ (ลิตร)" />
-                  <span class="muted" data-i18n="litersUnit">ลิตร</span>
-                </div>
-              </div>
-              <div id="calcResult" class="calc-result"></div>
-            </div>
+            <p id="labelAdvice" class="calc-box" data-i18n="labelAdvice">อัตราผสมและจำนวนวันหยุดพ่นก่อนเก็บ ให้ทำตามฉลากที่ขึ้นทะเบียน หรือถามเจ้าหน้าที่เกษตรใกล้บ้าน</p>
           </div>
         </div>
 
@@ -1065,7 +1017,7 @@
           <h3 class="chat-heading" data-i18n="chatHeading">ถามต่อเรื่องการดูแลและพ่นยา</h3>
           <div class="quick-q-row">
             <button type="button" class="btn-outline quick-q" id="quickQ1" data-q="ฝนตกพ่นยาตัวไหนแทนได้?">ฝนตกพ่นตัวไหนแทนได้?</button>
-            <button type="button" class="btn-outline quick-q" id="quickQ2" data-q="ต้องหยุดพ่นก่อนเก็บกี่วัน?">หยุดพ่นก่อนเก็บกี่วัน?</button>
+            <button type="button" class="btn-outline quick-q" id="quickQ2" data-q="ป้องกันโรคนี้ยังไง?">ป้องกันยังไง?</button>
           </div>
           <div id="chatLog" class="chat-log"></div>
           <form id="chatForm" class="chat-input-row">
@@ -1160,18 +1112,12 @@
         lblSymptoms: "อาการสังเกต",
         lblPrevention: "สาเหตุและการป้องกัน",
         lblTreatment: "แนวทางใช้ยา / สารชีวภัณฑ์",
-        calcTitle: "คำนวณปริมาณผสมยาต่อขนาดถังพ่น",
-        tank20: "ถัง 20 ลิตร",
-        tank200: "ถัง 200 ลิตร",
-        litersUnit: "ลิตร",
-        calcOutput: (liters, drugName, amount, unit, spoonStr) =>
-          `ใช้น้ำ ${liters} ลิตร → ผสม ${drugName} ประมาณ ${amount} ${unit}${spoonStr}`,
-        spoonApprox: (val, unit) => ` (ประมาณ ${val} ${unit})`,
+        labelAdvice: "อัตราผสมและจำนวนวันหยุดพ่นก่อนเก็บ ให้ทำตามฉลากที่ขึ้นทะเบียน หรือถามเจ้าหน้าที่เกษตรใกล้บ้าน",
         chatHeading: "ถามต่อเรื่องการดูแลและพ่นยา",
         quickQ1Text: "ฝนตกพ่นตัวไหนแทนได้?",
         quickQ1Prompt: "ฝนตกพ่นยาตัวไหนแทนได้?",
-        quickQ2Text: "หยุดพ่นก่อนเก็บกี่วัน?",
-        quickQ2Prompt: "ต้องหยุดพ่นก่อนเก็บกี่วัน?",
+        quickQ2Text: "ป้องกันยังไง?",
+        quickQ2Prompt: "ป้องกันโรคนี้ยังไง?",
         chatPlaceholder: "พิมพ์คำถามเพิ่มเติม...",
         chatSend: "ส่ง",
         typingLabel: "กำลังพิมพ์คำตอบ",
@@ -1241,18 +1187,12 @@
         lblSymptoms: "Symptoms",
         lblPrevention: "Cause & Prevention",
         lblTreatment: "Treatment (Fungicide / Bio-control)",
-        calcTitle: "Spray Tank Mixing Calculator",
-        tank20: "20L Tank",
-        tank200: "200L Tank",
-        litersUnit: "L",
-        calcOutput: (liters, drugName, amount, unit, spoonStr) =>
-          `Water ${liters} L → mix approx. ${amount} ${unit}${spoonStr} of ${drugName}`,
-        spoonApprox: (val, unit) => ` (~${val} ${unit})`,
+        labelAdvice: "For mixing rates and days to wait before harvest, follow the registered product label or ask a local agriculture officer.",
         chatHeading: "Ask Follow-Up Care & Spraying Questions",
         quickQ1Text: "What if it rains?",
         quickQ1Prompt: "What can I spray if it rains?",
-        quickQ2Text: "Pre-harvest interval?",
-        quickQ2Prompt: "How many days before harvest should I stop spraying?",
+        quickQ2Text: "How to prevent it?",
+        quickQ2Prompt: "How do I prevent this?",
         chatPlaceholder: "Type a follow-up question...",
         chatSend: "Send",
         typingLabel: "Typing reply",
@@ -1271,7 +1211,7 @@
         seasonDesc: "Stay ahead of common outbreaks each season with targeted prevention.",
         histTag: "Saved Locally",
         histTitle: "Scan History",
-        histDesc: "Revisit past scans, symptoms, and spray calculations anytime.",
+        histDesc: "Revisit past scans, symptoms, and care advice anytime.",
         clearHist: "Clear All History",
         histEmpty: 'No scan history yet — try a sample photo in the "Scan" tab.',
         goScan: "Go to Scan",
@@ -1288,15 +1228,12 @@
         part: "fruit",
         risk: "high",
         img: "../Dataset_Clean/Anthracnose/Anthracnose1.jpg",
-        dosePer20L: 30,
         th: {
           name: "โรคแอนแทรคโนส (Anthracnose)",
           riskLabel: "ความเสี่ยงสูง",
           symptoms: "แผลสีน้ำตาลเข้มถึงดำยุบตัวบนผิวผลหรือกิ่งอ่อน ช่วงชื้นจะเห็นกลุ่มสปอร์สีส้มชมพู และทำให้ผลเน่าแห้งติดต้น",
           prevention: "ตัดแต่งกิ่งให้โปร่ง เก็บผลเน่าที่ร่วงไปเผาทำลาย ลดความชื้นสะสมในทรงพุ่ม",
-          treatment: "พ่นสารป้องกันกำจัดเชื้อรา เช่น แมนโคเซบ (Mancozeb) หรือ อะซอกซีสโตรบิน (Azoxystrobin) สลับกลุ่มยา หยุดพ่นก่อนเก็บเกี่ยว 7-14 วัน",
-          unit: "กรัม",
-          spoonUnit: "ช้อนแกง",
+          treatment: "พ่นสารป้องกันกำจัดเชื้อรา เช่น แมนโคเซบ (Mancozeb) หรือ อะซอกซีสโตรบิน (Azoxystrobin) สลับกลุ่มยา",
           drugName: "แมนโคเซบ 80% WP"
         },
         en: {
@@ -1304,9 +1241,7 @@
           riskLabel: "High Risk",
           symptoms: "Sunken dark-brown to black lesions on fruit skin or young shoots; pinkish-orange spore masses appear in humid weather, causing mummified fruit.",
           prevention: "Prune canopy for airflow, collect and destroy fallen infected fruit, and reduce excess humidity.",
-          treatment: "Rotate fungicides such as Mancozeb or Azoxystrobin. Stop spraying 7–14 days before harvest.",
-          unit: "g",
-          spoonUnit: "tbsp",
+          treatment: "Rotate fungicides such as Mancozeb or Azoxystrobin.",
           drugName: "Mancozeb 80% WP"
         }
       },
@@ -1314,15 +1249,12 @@
         part: "fruit",
         risk: "med",
         img: "../Dataset_Clean/Blank Canker/BlankCanker1.jpg",
-        dosePer20L: 40,
         th: {
           name: "โรคแคงเคอร์ / จุดดำแข็ง (Blank Canker)",
           riskLabel: "เฝ้าระวัง",
           symptoms: "รอยแผลสีน้ำตาลดำนูนแข็งหรือเป็นปื้นสีม่วงดำตามร่องตาน้อยหน่า ผิวผลหยาบกระด้าง ขยายขนาดช้าๆ",
           prevention: "ระวังไม่ให้ผลเสียดสีกับกิ่งช่วงลมแรง ห่อผลตั้งแต่ขนาดเล็ก และตัดแต่งกิ่งเป็นโรค",
           treatment: "ใช้สารคอปเปอร์ออกซีคลอไรด์ (Copper oxychloride) หรือ คาร์เบนดาซิม พ่นคลุมช่วงแตกใบอ่อนและติดผลเล็ก",
-          unit: "กรัม",
-          spoonUnit: "ช้อนแกง",
           drugName: "คอปเปอร์ออกซีคลอไรด์"
         },
         en: {
@@ -1331,8 +1263,6 @@
           symptoms: "Hard raised dark-brown scabs or purplish-black patches along carpel crevices, making skin rough and expanding slowly.",
           prevention: "Prevent branch rubbing in strong winds, bag young fruit early, and prune infected twigs.",
           treatment: "Apply Copper oxychloride or Carbendazim during new leaf flush and early fruit set.",
-          unit: "g",
-          spoonUnit: "tbsp",
           drugName: "Copper oxychloride"
         }
       },
@@ -1340,15 +1270,12 @@
         part: "fruit",
         risk: "high",
         img: "../Dataset_Clean/Diplodia Rot/DiplodiaRot1.jpg",
-        dosePer20L: 20,
         th: {
           name: "โรคผลเน่าดิพโพลเดีย (Diplodia Rot)",
           riskLabel: "ความเสี่ยงสูง",
           symptoms: "ผลเปลี่ยนเป็นสีดำคล้ำเริ่มจากขั้วหรือจุดบาดแผล เนื้อในเน่าแข็งหรือเละ และลามรวดเร็วหลังเก็บเกี่ยว",
           prevention: "เก็บเกี่ยวอย่างระมัดระวังไม่ให้ผลช้ำ ตัดขั้วให้เรียบร้อย และไม่วางผลสัมผัสพื้นดิน",
           treatment: "พ่นป้องกันด้วย คาร์เบนดาซิม หรือ โปรคลอราซ (Prochloraz) ก่อนเก็บเกี่ยวตามคำแนะนำฉลาก",
-          unit: "มล.",
-          spoonUnit: "ช้อนโต๊ะ",
           drugName: "โปรคลอราซ"
         },
         en: {
@@ -1357,8 +1284,6 @@
           symptoms: "Fruit turns dark black starting from the stem end or wounds; inner flesh develops firm or soft rot and spreads rapidly post-harvest.",
           prevention: "Harvest carefully to avoid bruising, trim stems cleanly, and keep fruit off bare soil.",
           treatment: "Spray preventively with Carbendazim or Prochloraz before harvest per label directions.",
-          unit: "ml",
-          spoonUnit: "tbsp",
           drugName: "Prochloraz"
         }
       },
@@ -1366,15 +1291,12 @@
         part: "leaf",
         risk: "med",
         img: "../Dataset_Clean/Leaf spot on Leaves/LeafspotLeaf1.jpg",
-        dosePer20L: 30,
         th: {
           name: "โรคใบจุด (Leaf Spot on Leaves)",
           riskLabel: "เฝ้าระวัง",
           symptoms: "เกิดจุดสีน้ำตาลหรือดำกระจายบนแผ่นใบ ขอบแผลเหลือง หากระบาดหนักใบจะเหลืองร่วงเร็ว",
           prevention: "เก็บใบที่ร่วงใต้โคนต้นออก ใส่ปุ๋ยบำรุงต้นให้แข็งแรง ไม่ให้น้ำขังโคน",
           treatment: "พ่นด้วย แมนโคเซบ หรือ คอปเปอร์ไฮดรอกไซด์ เมื่อเริ่มพบจุดบนใบใหม่",
-          unit: "กรัม",
-          spoonUnit: "ช้อนแกง",
           drugName: "แมนโคเซบ 80% WP"
         },
         en: {
@@ -1383,8 +1305,6 @@
           symptoms: "Brown or black spots scattered across leaf blades with yellow halos; severe cases cause premature yellowing and leaf drop.",
           prevention: "Clear fallen leaves under trees, fertilize to maintain tree vigor, and avoid waterlogging.",
           treatment: "Spray Mancozeb or Copper hydroxide when spots first appear on new foliage.",
-          unit: "g",
-          spoonUnit: "tbsp",
           drugName: "Mancozeb 80% WP"
         }
       },
@@ -1392,15 +1312,12 @@
         part: "fruit",
         risk: "med",
         img: "../Dataset_Clean/Leaf spot on fruit/Leafspotfruit1.jpg",
-        dosePer20L: 15,
         th: {
           name: "โรคจุดบนผล (Leaf Spot on Fruit)",
           riskLabel: "เฝ้าระวัง",
           symptoms: "จุดแผลขนาดเล็กสีดำหรือน้ำตาลเข้มกระจายตามผิวเปลือกผล ทำให้ผิวไม่สวย ลดราคาขาย",
           prevention: "ห่อผลเมื่อผลมีขนาดเท่าไข่ไก่ และตัดแต่งกิ่งที่บังแสง",
           treatment: "พ่นสารป้องกันเชื้อราในกลุ่ม อะซอกซีสโตรบิน หรือ แมนโคเซบ ช่วงติดผลอ่อน",
-          unit: "มล.",
-          spoonUnit: "ช้อนโต๊ะ",
           drugName: "อะซอกซีสโตรบิน"
         },
         en: {
@@ -1409,8 +1326,6 @@
           symptoms: "Small black or dark-brown spots scattered across the fruit peel, blemishing the skin and lowering market grade.",
           prevention: "Bag fruit at egg size and prune dense branches blocking sunlight.",
           treatment: "Apply Azoxystrobin or Mancozeb during early fruit development.",
-          unit: "ml",
-          spoonUnit: "tbsp",
           drugName: "Azoxystrobin"
         }
       },
@@ -1418,15 +1333,12 @@
         part: "fruit",
         risk: "high",
         img: "../Dataset_Clean/Mealy Bug/MealyBug1.jpg",
-        dosePer20L: 40,
         th: {
           name: "เพลี้ยแป้งน้อยหน่า (Mealy Bug)",
           riskLabel: "ระบาดเร็ว",
           symptoms: "พบกลุ่มแมลงตัวเล็กปกคลุมด้วยผงแป้งสีขาวตามร่องตาน้อยหน่าและซอกกิ่ง มักมีมดดำเดินตามและเกิดราดำตามมา",
           prevention: "กำจัดมดที่เป็นพาหะบริเวณโคนต้น และตัดแต่งกิ่งที่มีเพลี้ยแป้งหนาแน่นไปทำลาย",
           treatment: "พ่นน้ำแรงดันสูงล้างร่วมกับ ไวท์ออยล์ (White Oil) หรือ บิวเวอเรีย/บูโพรเฟซิน (Buprofezin) ช่วงเย็น",
-          unit: "มล.",
-          spoonUnit: "ช้อนโต๊ะ",
           drugName: "ไวท์ออยล์ + สารกำจัดเพลี้ย"
         },
         en: {
@@ -1435,8 +1347,6 @@
           symptoms: "Clusters of small white powdery insects in carpel crevices and twig junctions, often accompanied by ants and black sooty mold.",
           prevention: "Control ant colonies at the trunk base and prune heavily infested shoots.",
           treatment: "Wash with high-pressure water and spray White Oil or Beauveria bassiana or Buprofezin in the evening.",
-          unit: "ml",
-          spoonUnit: "tbsp",
           drugName: "White Oil + Mealybug Insecticide"
         }
       },
@@ -1444,15 +1354,12 @@
         part: "healthy",
         risk: "ok",
         img: "../Dataset_Clean/Healthy_Fruit/custardapple_005_jpg.rf.o646K2CmFJAtvyNPsMKR.jpg",
-        dosePer20L: 0,
         th: {
           name: "ผลน้อยหน่าปกติ (Healthy Fruit)",
           riskLabel: "สุขภาพดี",
           symptoms: "ผิวผลสีเขียวสม่ำเสมอ ร่องตาสมบูรณ์ ไม่พบรอยแผลดำหรือกลุ่มผงแป้งสีขาว",
           prevention: "หมั่นตรวจดูร่องตาและใต้ใบสัปดาห์ละ 1-2 ครั้ง และห่อผลเพื่อป้องกันแมลงวันทอง/เพลี้ยแป้ง",
           treatment: "ยังไม่จำเป็นต้องพ่นสารเคมี ดูแลให้น้ำและปุ๋ยตามระยะผลต่อไป",
-          unit: "",
-          spoonUnit: "",
           drugName: ""
         },
         en: {
@@ -1461,8 +1368,6 @@
           symptoms: "Even green peel with well-formed carpel segments, free of dark lesions or white powdery mealybugs.",
           prevention: "Inspect carpel crevices and leaf undersides 1–2 times weekly and bag fruit to protect against fruit flies and mealybugs.",
           treatment: "No chemical spray needed. Continue regular watering and balanced fertilization.",
-          unit: "",
-          spoonUnit: "",
           drugName: ""
         }
       },
@@ -1470,15 +1375,12 @@
         part: "healthy",
         risk: "ok",
         img: "../Dataset_Clean/Healthy_Leaves/IMG20241123163235.jpg",
-        dosePer20L: 0,
         th: {
           name: "ใบน้อยหน่าปกติ (Healthy Leaves)",
           riskLabel: "สุขภาพดี",
           symptoms: "ใบสีเขียวสมบูรณ์ เส้นใบชัดเจน ไม่มีจุดแผลสีน้ำตาล/ดำหรือคราบรา",
           prevention: "รักษาความโปร่งของทรงพุ่มและกำจัดวัชพืชใต้โคนต้นสม่ำเสมอ",
           treatment: "ยังไม่จำเป็นต้องพ่นสารเคมี",
-          unit: "",
-          spoonUnit: "",
           drugName: ""
         },
         en: {
@@ -1487,8 +1389,6 @@
           symptoms: "Vibrant green leaves with clear veins and no brown/black spots or fungal coating or mold.",
           prevention: "Keep canopy open for airflow and clear weeds around the tree base regularly.",
           treatment: "No chemical spray needed.",
-          unit: "",
-          spoonUnit: "",
           drugName: ""
         }
       }
@@ -1598,10 +1498,6 @@
       const chatInp = document.getElementById("chatInput");
       if (chatInp) chatInp.placeholder = tr.chatPlaceholder;
 
-      const customLiters = document.getElementById("customLiters");
-      if (customLiters) {
-        customLiters.setAttribute("aria-label", currentLang === "en" ? "Water volume (L)" : "ปริมาตรน้ำ (ลิตร)");
-      }
       const brandLogo = document.querySelector(".brand-logo");
       if (brandLogo) {
         brandLogo.alt = currentLang === "en" ? "NACARE logo" : "โลโก้ NACARE";
@@ -1829,13 +1725,7 @@
       document.getElementById("resPrevention").textContent = dt.prevention;
       document.getElementById("resTreatment").textContent = dt.treatment;
 
-      const calcBox = document.getElementById("calcBox");
-      if (d.dosePer20L > 0) {
-        calcBox.style.display = "block";
-        updateCalc(Number(document.getElementById("customLiters").value) || 20, false);
-      } else {
-        calcBox.style.display = "none";
-      }
+      document.getElementById("labelAdvice").style.display = d.part === "healthy" ? "none" : "block";
 
       if (currentFeedback === true) {
         document.getElementById("fbMsg").textContent = t().fbSavedYes;
@@ -1891,45 +1781,6 @@
       }
       resultCard.scrollIntoView({ behavior: "smooth", block: "start" });
     }
-
-    // Spray calculator
-    function updateCalc(liters, animate = true) {
-      if (!currentKey) return;
-      const d = DISEASES[currentKey];
-      const dt = getDiseaseText(currentKey);
-      if (!d.dosePer20L) return;
-      const rawAmt = (d.dosePer20L / 20) * liters;
-      const amount = rawAmt.toFixed(1).replace(/\.0$/, "");
-      const spoonVal = d.th.unit === "กรัม" ? (rawAmt / 10) : (rawAmt / 15);
-      const spoonStr = spoonVal >= 0.5
-        ? t().spoonApprox(spoonVal.toFixed(1).replace(/\.0$/, ""), dt.spoonUnit)
-        : "";
-      const calcEl = document.getElementById("calcResult");
-      calcEl.textContent =
-        t().calcOutput(liters, dt.drugName, amount, dt.unit, spoonStr);
-      if (animate) {
-        calcEl.classList.remove("pop");
-        void calcEl.offsetWidth;
-        calcEl.classList.add("pop");
-      }
-    }
-
-    document.querySelectorAll(".tank-btn").forEach(btn => {
-      btn.addEventListener("click", () => {
-        document.querySelectorAll(".tank-btn").forEach(b => b.classList.remove("selected"));
-        btn.classList.add("selected");
-        const l = Number(btn.dataset.liters);
-        document.getElementById("customLiters").value = l;
-        updateCalc(l);
-      });
-    });
-    document.getElementById("customLiters").addEventListener("input", (e) => {
-      const l = Math.max(1, Number(e.target.value) || 1);
-      document.querySelectorAll(".tank-btn").forEach(b => {
-        b.classList.toggle("selected", Number(b.dataset.liters) === l);
-      });
-      updateCalc(l);
-    });
 
     // Follow-up Chat Preview
     function scrollChatToBottom(log) {

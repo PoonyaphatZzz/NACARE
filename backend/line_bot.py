@@ -105,12 +105,16 @@ def build_guide_flex() -> dict[str, Any]:
                     {"type": "text", "text": "รอสักครู่ ระบบจะบอกชื่อโรค ระดับความเสี่ยง และวิธีแก้ให้ทันที", "size": "sm", "color": "#444444", "wrap": True},
                     {"type": "separator"},
                     {"type": "text", "text": "3. กดปุ่มถามต่อได้เลย ไม่ต้องพิมพ์ยาว", "weight": "bold", "size": "md", "color": "#1B4332", "wrap": True},
-                    {"type": "text", "text": "เช่น ถามวิธีผสมยาถัง 200 ลิตร หรือระยะหยุดพ่นก่อนเก็บ", "size": "sm", "color": "#444444", "wrap": True},
+                    {"type": "text", "text": "เช่น ถามวิธีป้องกัน หรือฝนตกบ่อยควรดูแลอย่างไร", "size": "sm", "color": "#444444", "wrap": True},
                 ],
             },
         },
         "quickReply": default_quick_reply(),
     }
+
+
+# Doses are hidden until an agriculture officer confirms them against registered labels
+LABEL_ADVICE = "ผสมและเว้นระยะก่อนเก็บตามฉลากที่ขึ้นทะเบียน หรือถามเจ้าหน้าที่เกษตรใกล้บ้าน"
 
 
 def build_diagnosis_flex(disease: dict[str, Any], status: str | None = None, note: str | None = None, heatmap_url: str | None = None) -> dict[str, Any]:
@@ -119,11 +123,8 @@ def build_diagnosis_flex(disease: dict[str, Any], status: str | None = None, not
     part_sticker = PART_LABELS.get(disease.get("part", "fruit"), "")
 
     dose_text = "✅ ยังไม่จำเป็นต้องพ่นสารเคมี ดูแลตามปกติครับ"
-    if disease.get("dose_per_20l", 0) > 0:
-        dose_text = (
-            f"💊 {disease['drug_name']} — {disease['dose_per_20l']} {disease['unit']} "
-            f"({disease.get('spoon_note', '')}) ต่อน้ำ 20 ลิตร"
-        )
+    if disease.get("part") != "healthy":
+        dose_text = f"💊 {disease['drug_name']}\n{LABEL_ADVICE}"
 
     body_contents: list[dict[str, Any]] = []
     if part_sticker:
@@ -169,16 +170,11 @@ def build_diagnosis_flex(disease: dict[str, Any], status: str | None = None, not
         },
     ])
 
-    if disease.get("pre_harvest_days") and disease["pre_harvest_days"] != "-":
-        body_contents.append(
-            {"type": "text", "text": f"⏳ ข้อควรระวัง: หยุดพ่นก่อนเก็บขาย {disease['pre_harvest_days']}", "size": "sm", "weight": "bold", "color": "#B45309", "wrap": True, "margin": "md"}
-        )
     if note:
         body_contents.append({"type": "text", "text": f"💡 {note}", "size": "xs", "color": "#5C665F", "wrap": True, "margin": "sm"})
 
     quick_items = list(default_quick_reply()["items"])
-    if disease.get("dose_per_20l", 0) > 0:
-        quick_items.append({"type": "action", "action": {"type": "message", "label": "ผสมถัง 200 ลิตร", "text": f"ผสมถัง 200 ลิตรสำหรับ {disease['id']}"}})
+    if disease.get("part") != "healthy":
         quick_items.append({"type": "action", "action": {"type": "message", "label": "ใกล้เก็บลูกแล้ว", "text": "ใกล้เก็บลูกแล้วใช้อะไรดี?"}})
 
     return {
@@ -216,11 +212,7 @@ def build_diseases_carousel(diseases: dict[str, dict[str, Any]], base_url: str =
             continue
         risk_sticker = RISK_BADGES.get(d.get("risk", "med")) or d.get("risk_label", "เฝ้าระวัง")
         part_sticker = PART_LABELS.get(d.get("part", "fruit"), "")
-        dose_line = (
-            f"💊 {d['drug_name']} ({d['dose_per_20l']} {d['unit']}/20 ลิตร)"
-            if d.get("dose_per_20l", 0) > 0
-            else "✅ ไม่ต้องพ่นสารเคมี"
-        )
+        dose_line = f"💊 {d['drug_name']} (ผสมตามฉลาก)"
         card_body_contents: list[dict[str, Any]] = []
         if part_sticker:
             card_body_contents.append({"type": "text", "text": part_sticker, "size": "xs", "color": "#2D6A4F", "weight": "bold"})
@@ -267,7 +259,7 @@ def build_diseases_carousel(diseases: dict[str, dict[str, Any]], base_url: str =
                         "style": "primary",
                         "color": "#1B4332",
                         "height": "sm",
-                        "action": {"type": "message", "label": "ดูวิธีรักษาและผสมยา", "text": f"วิธีรักษา {key}"},
+                        "action": {"type": "message", "label": "ดูวิธีรักษา", "text": f"วิธีรักษา {key}"},
                     }
                 ],
             },

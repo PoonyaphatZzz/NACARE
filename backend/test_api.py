@@ -129,7 +129,7 @@ def test_chat_fallback(monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "")
     res = client.post("/api/chat", json={"question": "ถัง 200 ลิตรใช้เท่าไหร่", "disease_id": "Anthracnose"})
     assert res.status_code == 200
-    assert "300" in res.json()["answer"]
+    assert res.json()["answer"] == main.LABEL_ADVICE_TH
 
 
 def test_chat_fallback_english(monkeypatch):
@@ -139,9 +139,7 @@ def test_chat_fallback_english(monkeypatch):
         json={"question": "How much for a 200L tank?", "disease_id": "Anthracnose", "lang": "en"},
     )
     assert res.status_code == 200
-    ans = res.json()["answer"]
-    assert "300 g" in ans
-    assert "Anthracnose" in ans
+    assert res.json()["answer"] == main.LABEL_ADVICE_EN
 
     res_generic = client.post(
         "/api/chat",
@@ -327,3 +325,40 @@ def test_line_never_shows_100_percent(monkeypatch, conf, expected):
     monkeypatch.setattr(main, "predict_local", lambda b, lang="th": {**real(b, lang), "confidence_pct": conf})
     reply = _line_reply(monkeypatch, {"type": "image", "id": "1"})
     assert expected in reply and "100" not in reply.split("ความมั่นใจ")[1][:20]
+
+
+@pytest.mark.parametrize("text, blocked", [
+    ("ผสม 30 กรัม ต่อน้ำ 20 ลิตร", True),
+    ("ใช้ ๓๐ กรัม", True),
+    ("ใส่สองช้อนแกง", True),
+    ("หยุดพ่นก่อนเก็บอย่างน้อย 14 วัน", True),
+    ("Mix 15-20 ml in the tank", True),
+    ("Stop spraying 7 to 14 days before harvest", True),
+    ("Wait two weeks after spraying", True),
+    ("ตัดแต่งกิ่งให้โปร่ง แล้วทำตามฉลาก", False),
+    ("พ่นช่วงเช้าที่แดดออก 3-4 ชั่วโมง", False),
+    ("Prune one branch and follow the label", False),
+])
+def test_dose_numbers_are_caught(text, blocked):
+    assert bool(main.DOSE_RE.search(text)) is blocked
+
+
+@pytest.mark.parametrize("lang, advice", [("th", main.LABEL_ADVICE_TH), ("en", main.LABEL_ADVICE_EN)])
+def test_chat_replaces_gemini_dose(monkeypatch, lang, advice):
+    class Fake:
+        class models:
+            generate_content = staticmethod(lambda **_: type("R", (), {"text": "ผสม 30 กรัม / mix 30 g"})())
+
+    monkeypatch.setattr(main, "get_gemini_client", lambda: Fake)
+    assert main.answer_farmer_question("ผสมเท่าไร", "Anthracnose", lang) == advice
+
+
+def test_no_dose_reaches_users(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+    shown = [json.dumps(build_diagnosis_flex(d), ensure_ascii=False) for d in main.DISEASES.values()]
+    shown += [json.dumps(build_diseases_carousel(main.DISEASES), ensure_ascii=False), json.dumps(build_guide_flex(), ensure_ascii=False), client.get("/api/diseases").text]
+    for d in main.DISEASES:
+        for lang in ("th", "en"):
+            for q in ("ถัง 200 ลิตรใช้เท่าไหร่", "ใกล้เก็บลูกแล้ว", "how much?", "ทำยังไงดี"):
+                shown.append(main.answer_farmer_question(q, d, lang))
+    assert not [m.group() for t in shown if (m := main.DOSE_RE.search(t))]

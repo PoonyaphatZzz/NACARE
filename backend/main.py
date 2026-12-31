@@ -5,6 +5,7 @@ import contextlib
 import io
 import json
 import os
+import re
 import sqlite3
 import uuid
 from pathlib import Path
@@ -269,15 +270,34 @@ def gemini_verify_image(image_bytes: bytes, lang: str = "th") -> dict[str, Any] 
         data = json.loads(resp.text)
         if isinstance(data, list) and data:
             data = data[0]
-        return data if isinstance(data, dict) else None
+        if not isinstance(data, dict):
+            return None
+        for key in ("note_th", "note_en"):
+            if DOSE_RE.search(str(data.get(key) or "")):
+                data[key] = None
+        return data
     except Exception as exc:
         print(f"GEMINI_VISION_ERROR: {exc}", flush=True)
         return None
 
 
+LABEL_ADVICE_TH = "เรื่องอัตราผสมและจำนวนวันหยุดพ่นก่อนเก็บ ให้ทำตามฉลากที่ขึ้นทะเบียนของยาที่ใช้ หรือถามเจ้าหน้าที่เกษตรใกล้บ้านครับ ตอนนี้ NaCare ยังไม่แสดงตัวเลขจนกว่าจะตรวจยืนยันแล้ว"
+LABEL_ADVICE_EN = "For mixing rates and days to wait before harvest, follow the registered label of your product or ask a local agriculture officer. NaCare is not showing these numbers until they are verified."
+DOSE_QUESTION_RE = re.compile(r"ลิตร|ผสม|อัตรา|เท่าไ|กี่|เก็บ|\d+ ?l\b|lit(er|re)|\bmix|\brate|dose|dosage|how much|how many|harvest|\bpick", re.I)
+# shortcut: only catches a number followed by a unit (or "N days" near spraying/harvest), remove once doses are verified
+_NUM = r"(?:\d[\d.,]*|ครึ่ง|หนึ่ง|สอง|สาม|สี่|ห้า|\b(?:half|one|two|three|four|five))\s*(?:-|–|ถึง|to|a|an)?\s*(?:\d[\d.,]*)?\s*"
+DOSE_RE = re.compile(
+    _NUM + r"(?:มล|มิลลิลิตร|ซีซี|กรัม|กก|กิโลกรัม|ช้อน|ลิตร|ฝา|(?:ml|cc|g|kg|l|grams?|milli\w+|lit(?:er|re)s?|tbsp|tsp|tablespoons?|teaspoons?|spoons?|caps?)\b)"
+    + r"|(?:พ่น|เก็บ|spray|harvest)[^\n]{0,80}?" + _NUM + r"(?:วัน|สัปดาห์|อาทิตย์|days?\b|weeks?\b)"
+    + r"|" + _NUM + r"(?:วัน|สัปดาห์|อาทิตย์|days?\b|weeks?\b)[^\n]{0,80}?(?:พ่น|เก็บ|spray|harvest)",
+    re.I,
+)
+
+
 def answer_farmer_question(question: str, disease_id: str | None = None, lang: str = "th") -> str:
     d = DISEASES.get(disease_id) if disease_id else None
     is_en = (lang or "").strip().lower() == "en"
+    advice = LABEL_ADVICE_EN if is_en else LABEL_ADVICE_TH
     client = get_gemini_client()
     if client is not None:
         try:
@@ -285,41 +305,25 @@ def answer_farmer_question(question: str, disease_id: str | None = None, lang: s
                 name_en = d.get("name_en") or d["id"] if d else ""
                 drug_en = (d.get("drug_name_en") or d.get("drug_name", "")) if d else ""
                 symptoms_en = (d.get("symptoms_en") or d.get("symptoms", "")) if d else ""
-                unit_en = (
-                    "g" if d and d.get("unit") == "กรัม"
-                    else ("ml" if d and d.get("unit") == "มล." else (d.get("unit", "") if d else ""))
-                )
-                pre_harvest_en = (
-                    d.get("pre_harvest_days_en")
-                    or str(d.get("pre_harvest_days", "")).replace("วัน", "days")
-                ).strip() if d else ""
-                dose_ctx = (
-                    f", standard mix rate: {d['dose_per_20l']} {unit_en} per 20L water (or {d['dose_per_20l'] * 10} {unit_en} per 200L water), pre-harvest interval: {pre_harvest_en}"
-                    if d and d.get("dose_per_20l", 0) > 0
-                    else ""
-                )
-                ctx = f"Context: The farmer recently detected '{name_en}' (recommended product: {drug_en}, symptoms: {symptoms_en}{dose_ctx})\n" if d else ""
+                ctx = f"Context: The farmer recently detected '{name_en}' (recommended product: {drug_en}, symptoms: {symptoms_en})\n" if d else ""
                 prompt = (
                     "You are 'Nong Na', NACARE's custard apple orchard care assistant. "
                     "Reply warmly, politely, and concisely (2-5 lines) in simple, easy-to-read English. "
-                    "Address the user naturally as 'you'. Use the exact dosage and pre-harvest interval from the context if provided.\n"
+                    "Address the user naturally as 'you'. Never give a mixing rate, amount, or number of days to wait before harvest; say to follow the registered product label or ask an agriculture officer.\n"
                     f"{ctx}Farmer's question: {question}"
                 )
             else:
-                dose_ctx = (
-                    f", อัตราผสมมาตรฐาน: {d['dose_per_20l']} {d['unit']} ต่อน้ำ 20 ลิตร (หรือ {d['dose_per_20l'] * 10} {d['unit']} ต่อน้ำ 200 ลิตร), หยุดพ่นก่อนเก็บ: {d['pre_harvest_days']}"
-                    if d and d.get("dose_per_20l", 0) > 0
-                    else ""
-                )
-                ctx = f"บริบท: เกษตรกรเพิ่งตรวจพบ '{d['th']}' (ยาแนะนำ: {d['drug_name']}, อาการ: {d['symptoms']}{dose_ctx})\n" if d else ""
+                ctx = f"บริบท: เกษตรกรเพิ่งตรวจพบ '{d['th']}' (ยาแนะนำ: {d['drug_name']}, อาการ: {d['symptoms']})\n" if d else ""
                 prompt = (
                     "คุณคือ 'น้องหน่า' ผู้ช่วยดูแลสวนน้อยหน่าของ NACARE พูดคุยสุภาพ เป็นกันเอง อบอุ่น อ่านเข้าใจง่าย ตอบกระชับ 2-5 บรรทัด ไม่แข็งทื่อ\n"
                     "ข้อกำหนดการเรียกผู้ใช้: ห้ามเรียกผู้ใช้ว่า คุณลุง คุณป้า คุณพ่อ คุณแม่ หรือคุณพี่ โดยเด็ดขาด ให้ใช้คำว่า 'คุณ' หรือใช้ภาษาไทยที่สุภาพเป็นกลางโดยไม่เดาอายุผู้ใช้\n"
+                    "ห้ามบอกอัตราผสม ปริมาณยา หรือจำนวนวันหยุดพ่นก่อนเก็บเกี่ยวเด็ดขาด ให้บอกว่าทำตามฉลากที่ขึ้นทะเบียนหรือถามเจ้าหน้าที่เกษตร\n"
                     f"{ctx}ข้อความจากเกษตรกร: {question}"
                 )
             resp = client.models.generate_content(model="gemini-3.5-flash-lite", contents=prompt)
             if resp.text:
-                return resp.text.strip()
+                text = resp.text.strip()
+                return advice if DOSE_RE.search(text) else text
         except Exception as exc:
             print(f"GEMINI_CHAT_ERROR: {exc}", flush=True)
 
@@ -327,48 +331,33 @@ def answer_farmer_question(question: str, disease_id: str | None = None, lang: s
         q_lower = question.lower()
         if d:
             name_en = d.get("name_en") or d["id"]
-            drug_en = d.get("drug_name_en") or d.get("drug_name", "")
             prevention_en = d.get("prevention_en") or d.get("prevention", "")
             treatment_en = d.get("treatment_en") or d.get("treatment", "")
-            unit_en = (
-                "g" if d.get("unit") == "กรัม"
-                else ("ml" if d.get("unit") == "มล." else d.get("unit", ""))
-            )
-            pre_harvest_en = (
-                d.get("pre_harvest_days_en")
-                or str(d.get("pre_harvest_days", "")).replace("วัน", "days")
-            ).strip()
-            has_dose = d.get("dose_per_20l", 0) > 0
-            if "200" in question and has_dose:
-                dose_200 = d["dose_per_20l"] * 10
-                return f"For a 200L tank ({name_en}): mix about {dose_200} {unit_en} of {drug_en} in 200L of water."
+            sprayed = d.get("part") != "healthy"
+            if sprayed and DOSE_QUESTION_RE.search(question):
+                return advice
             if "rain" in q_lower or "wet" in q_lower or "ฝน" in question:
                 return f"For {name_en}: during frequent rain, add a spreader-sticker so the spray adheres well, and spray in the morning when there are at least 3-4 sunny hours before rain."
             if "harvest" in q_lower or "pick" in q_lower or "เก็บ" in question:
-                if has_dose:
-                    return f"For {name_en}: stop spraying chemical treatments at least {pre_harvest_en} before harvest. If harvest is near, prune/wipe affected parts or use biological controls instead."
                 return f"For {name_en}: no chemical spray is needed, so you can harvest normally."
             if "prevent" in q_lower or "ป้องกัน" in question:
                 return f"To help prevent {name_en}: {prevention_en}"
-            if has_dose:
-                return f"For {name_en}: apply {drug_en} at {d['dose_per_20l']} {unit_en} per 20L of water, and stop spraying {pre_harvest_en} before harvest."
+            if sprayed:
+                return f"For {name_en}: {treatment_en} {advice}"
             return f"For {name_en}: {treatment_en}"
         return "You can upload a photo of your custard apple leaf or fruit for screening, or ask me about any disease and orchard care."
 
     if d:
-        has_dose = d.get("dose_per_20l", 0) > 0
-        if "200" in question and has_dose:
-            dose_200 = d["dose_per_20l"] * 10
-            return f"สำหรับถัง 200 ลิตร ({d['short_th']}): ใช้ {d['drug_name']} ประมาณ {dose_200} {d['unit']} ต่อน้ำ 200 ลิตรครับ"
+        sprayed = d.get("part") != "healthy"
+        if sprayed and DOSE_QUESTION_RE.search(question):
+            return advice
         if "ฝน" in question:
             return f"สำหรับ {d['short_th']}: หากฝนตกบ่อยควรผสมสารจับใบช่วยให้ยาเกาะผิว และเลือกพ่นช่วงเช้าที่แดดออกอย่างน้อย 3-4 ชั่วโมงก่อนฝนตกครับ"
         if "เก็บ" in question or "ใกล้เก็บ" in question:
-            if has_dose:
-                return f"สำหรับ {d['short_th']}: ควรหยุดพ่นสารเคมีก่อนเก็บเกี่ยวอย่างน้อย {d['pre_harvest_days']} ครับ หากใกล้เก็บแล้วแนะนำใช้การตัดแต่ง/เช็ดล้างหรือสารชีวภัณฑ์แทนครับ"
             return f"สำหรับ {d['short_th']}: ไม่จำเป็นต้องพ่นสารเคมี สามารถเก็บเกี่ยวได้ตามปกติครับ"
         if "ป้องกัน" in question:
             return f"วิธีป้องกัน {d['short_th']}: {d['prevention']}"
-        return f"สำหรับ {d['short_th']}: {d['treatment']}"
+        return f"สำหรับ {d['short_th']}: {d['treatment']}" + (f" {advice}" if sprayed else "")
     return "สามารถส่งรูปใบหรือผลน้อยหน่าเข้ามาให้ตรวจได้เลยครับ หรือถามชื่อโรคและวิธีดูแลสวนเพิ่มเติมได้ครับ"
 
 

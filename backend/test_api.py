@@ -406,3 +406,8 @@ def test_line_photo_and_similar_disease_hints(monkeypatch, change, expected, une
     monkeypatch.setattr(main, "gemini_verify_image", lambda _b, _l="th": None)
     reply = _line_reply(monkeypatch, {"type": "image", "id": "1"})
     assert expected in reply and unexpected not in reply
+
+
+def test_every_sample_photo_is_served():
+    for disease in main.DISEASES.values():
+        assert client.get(disease["sample_img"]).status_code == 200, disease["id"]

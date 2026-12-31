@@ -1,8 +1,9 @@
-const CACHE = "nacare-v5";
+const CACHE = "nacare-v6";
 const PRECACHE = [
   "/web/",
   "/web/index.html",
   "/web/logo.png",
+  "/web/healthy-fruit.jpg",
   "/web/manifest.json"
 ];
 const FETCH_TIMEOUT_MS = 4500;

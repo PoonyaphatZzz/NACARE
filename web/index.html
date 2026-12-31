@@ -872,7 +872,7 @@
           </button>
           <p class="status-line" id="statusBanner" role="status">พร้อมตรวจ ไม่ต้องล็อกอิน</p>
         </div>
-        <img class="scan-photo" src="../Dataset_Clean/Healthy_Fruit/custardapple_005_jpg.rf.o646K2CmFJAtvyNPsMKR.jpg" alt="" />
+        <img class="scan-photo" src="./healthy-fruit.jpg" alt="" />
       </div>
         <p id="scanError" role="alert" style="display:none; margin:12px 0 0; padding:10px 13px; border-radius:10px; background:var(--danger-soft); color:var(--danger); font-size:0.95rem; font-weight:600;"></p>
 
@@ -953,8 +953,9 @@
           <button type="button" class="sample-btn" data-sample="Mealy Bug"><img src="../Dataset_Clean/Mealy Bug/MealyBug1.jpg" alt="" /><span>เพลี้ยแป้ง</span></button>
           <button type="button" class="sample-btn" data-sample="Diplodia Rot"><img src="../Dataset_Clean/Diplodia Rot/DiplodiaRot1.jpg" alt="" /><span>ผลเน่าดิพโพลเดีย</span></button>
           <button type="button" class="sample-btn" data-sample="Leaf spot on Leaves"><img src="../Dataset_Clean/Leaf spot on Leaves/LeafspotLeaf1.jpg" alt="" /><span>ใบจุด</span></button>
-          <button type="button" class="sample-btn" data-sample="Healthy_Fruit"><img src="../Dataset_Clean/Healthy_Fruit/custardapple_005_jpg.rf.o646K2CmFJAtvyNPsMKR.jpg" alt="" /><span>ผลปกติ</span></button>
+          <button type="button" class="sample-btn" data-sample="Healthy_Fruit"><img src="./healthy-fruit.jpg" alt="" /><span>ผลปกติ</span></button>
         </div>
+        <p class="muted" style="margin:14px 0 0;"><span data-i18n="photoCredit">ภาพผลปกติโดย</span> <a href="https://commons.wikimedia.org/wiki/File:0158jfMalolos_Historic_Town_Center_Heritage_Bulacanfvf_13.jpg" target="_blank" rel="noopener" style="color:inherit;">Judgefloro / Wikimedia Commons (CC0)</a></p>
       </div>
     </section>
 
@@ -1007,6 +1008,7 @@
         scanDesc: "ถ่ายใบหรือผลให้ใกล้ เห็นรอยผิดปกติชัดๆ ในที่สว่าง แล้วดูอาการและวิธีป้องกันเบื้องต้น",
         pickBtn: "ถ่ายรูปหรือเลือกรูป",
         sampleLabel: "ไม่มีรูปในมือ ลองกดจากภาพตัวอย่าง",
+        photoCredit: "ภาพผลปกติโดย",
         samples: {
           "Anthracnose": "แอนแทรคโนส",
           "Mealy Bug": "เพลี้ยแป้ง",
@@ -1079,6 +1081,7 @@
         scanDesc: "Photograph a leaf or fruit up close in bright light, with the damage in clear view, to see symptoms and basic prevention tips.",
         pickBtn: "Take or choose a photo",
         sampleLabel: "No photo handy? Try a sample",
+        photoCredit: "Healthy fruit photo by",
         samples: {
           "Anthracnose": "Anthracnose",
           "Mealy Bug": "Mealybug",
@@ -1270,7 +1273,7 @@
       "Healthy_Fruit": {
         part: "healthy",
         risk: "ok",
-        img: "../Dataset_Clean/Healthy_Fruit/custardapple_005_jpg.rf.o646K2CmFJAtvyNPsMKR.jpg",
+        img: "./healthy-fruit.jpg",
         th: {
           name: "ผลน้อยหน่าปกติ (Healthy Fruit)",
           riskLabel: "สุขภาพดี",
@@ -1910,7 +1913,9 @@
       try {
         const raw = localStorage.getItem(HIST_KEY);
         const parsed = raw ? JSON.parse(raw) : [];
-        return Array.isArray(parsed) ? parsed : [];
+        if (!Array.isArray(parsed)) return [];
+        // The old healthy-fruit sample photo no longer exists; an empty img falls back to the current one
+        return parsed.map(i => typeof i?.img === "string" && i.img.includes("custardapple_005") ? { ...i, img: "" } : i);
       } catch {
         return [];
       }

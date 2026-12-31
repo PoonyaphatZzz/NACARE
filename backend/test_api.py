@@ -8,6 +8,7 @@ import json
 import sys
 from pathlib import Path
 
+import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 from PIL import Image, ImageFilter
@@ -243,6 +244,16 @@ def test_predict_returns_heatmap():
     with Image.open(io.BytesIO(raw)) as heat, Image.open(MEALY) as photo:
         assert heat.format == "JPEG" and max(heat.size) <= 640
         assert abs(heat.width / heat.height - photo.width / photo.height) < 0.02
+        before = np.asarray(photo.convert("L").resize(heat.size), dtype=float)
+        after = np.asarray(heat.convert("L"), dtype=float)
+        kept = np.abs(after - before) < 12  # influential area stays as it was, the rest is dimmed
+        assert 0.02 < kept.mean() < 0.6 and after[~kept].mean() < before[~kept].mean() * 0.7
+
+
+def test_healthy_result_has_no_heatmap():
+    healthy = BACKEND_DIR.parent / "web" / "healthy-fruit.jpg"
+    data = client.post("/api/predict", files={"file": ("h.jpg", healthy.read_bytes(), "image/jpeg")}).json()
+    assert data["disease_id"] == "Healthy_Fruit" and data["heatmap"] is None
 
 
 @pytest.mark.parametrize("gemini_id, has_heatmap", [("Mealy Bug", True), ("Anthracnose", False)])

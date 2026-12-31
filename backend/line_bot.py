@@ -144,9 +144,9 @@ def build_diagnosis_flex(disease: dict[str, Any], status: str | None = None, not
         body_contents.append({"type": "text", "text": status, "size": "sm", "color": "#5C665F", "wrap": True})
     if heatmap_url:
         body_contents.extend([
-            {"type": "text", "text": "🌡️ จุดที่ AI มอง", "weight": "bold", "size": "md", "color": "#1B4332", "margin": "md"},
+            {"type": "text", "text": "🔦 จุดที่ AI มอง", "weight": "bold", "size": "md", "color": "#1B4332", "margin": "md"},
             {"type": "image", "url": heatmap_url, "size": "full", "aspectRatio": "1:1", "aspectMode": "fit", "action": {"type": "uri", "label": "ดูภาพใหญ่", "uri": heatmap_url}},
-            {"type": "text", "text": "สีแดงคือจุดที่มีผลต่อคำตอบของ AI มากที่สุด ไม่ใช่ตำแหน่งแผลที่ยืนยันแล้ว", "size": "xs", "color": "#5C665F", "wrap": True},
+            {"type": "text", "text": "ส่วนที่สว่างคือจุดที่มีผลต่อคำตอบของ AI มากที่สุด ไม่ใช่ตำแหน่งแผลที่ยืนยันแล้ว", "size": "xs", "color": "#5C665F", "wrap": True},
         ])
     body_contents.extend([
         {

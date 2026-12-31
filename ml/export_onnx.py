@@ -32,7 +32,7 @@ class NacareOnnxWrapper(nn.Module):
         h = fc1(pooled)
         slope = torch.where(h <= -3, 0.0, torch.where(h >= 3, 1.0, h / 3 + 0.5))
         grads = (fc2.weight * slope.unsqueeze(1)) @ fc1.weight
-        cams = torch.relu((grads @ feats.flatten(2)).unflatten(2, (7, 7)))
+        cams = torch.relu((grads @ feats.flatten(2)).reshape(feats.shape[0], -1, feats.shape[2], feats.shape[3]))
         return logits, emb, cams
 
 
@@ -52,7 +52,7 @@ def main():
         str(ONNX_PATH),
         input_names=["image"],
         output_names=["logits", "embedding", "cams"],
-        dynamic_axes={"image": {0: "batch"}},
+        dynamic_axes={"image": {0: "batch", 2: "height", 3: "width"}},  # ภาพความร้อนใช้ภาพ 448 อีกรอบ
         opset_version=17,
         dynamo=False,
     )

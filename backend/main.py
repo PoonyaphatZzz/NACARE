@@ -59,8 +59,8 @@ MEAN = np.array([0.485, 0.456, 0.406], dtype=np.float32)
 STD = np.array([0.229, 0.224, 0.225], dtype=np.float32)
 
 
-def preprocess_rgb(rgb: Image.Image) -> np.ndarray:
-    resized = rgb.resize((224, 224), Image.Resampling.BILINEAR)
+def preprocess_rgb(rgb: Image.Image, side: int = 224) -> np.ndarray:
+    resized = rgb.resize((side, side), Image.Resampling.BILINEAR)
     arr = np.asarray(resized, dtype=np.float32) / 255.0
     arr = (arr - MEAN) / STD
     return np.transpose(arr, (2, 0, 1))[None, ...]
@@ -81,18 +81,23 @@ def softmax_np(logits: np.ndarray) -> np.ndarray:
     return e / e.sum()
 
 
-def render_heatmap(rgb: Image.Image, cam: np.ndarray) -> bytes | None:
-    """Blend a Grad-CAM map over the photo (red = most influence on the answer) as a small JPEG."""
-    if cam.max() <= 0:
+def render_heatmap(rgb: Image.Image, coarse: np.ndarray, fine: np.ndarray) -> bytes | None:
+    """Keep the parts that influenced the answer bright and dim the rest, as a small JPEG.
+
+    Combining the 7x7 and 14x14 Grad-CAM maps marks a smaller area without losing accuracy (ml/results/README.md)."""
+    if coarse.max() <= 0 or fine.max() <= 0:
         return None
     photo = rgb.copy()
     photo.thumbnail((640, 640))
-    small = Image.fromarray((cam / cam.max() * 255).astype(np.uint8))
-    v = np.asarray(small.resize(photo.size, Image.Resampling.BICUBIC), dtype=np.float32) / 255
-    color = np.stack([np.clip(1.5 - np.abs(4 * v - c), 0, 1) for c in (3, 2, 1)], axis=-1) * 255
-    alpha = (0.65 * v)[..., None]
+    maps = [np.asarray(Image.fromarray((c / c.max()).astype(np.float32)).resize(photo.size, Image.Resampling.BICUBIC)).clip(0, 1) for c in (coarse, fine)]
+    heat = np.sqrt(maps[0] * maps[1])
+    if heat.max() <= 0:
+        return None
+    keep = np.clip((heat / heat.max() - 0.2) / 0.35, 0, 1)[..., None]
+    pixels = np.asarray(photo, dtype=np.float32)
+    dim = (pixels * 0.35 + pixels.mean(-1, keepdims=True) * 0.65) * 0.42
     buf = io.BytesIO()
-    Image.fromarray((np.asarray(photo) * (1 - alpha) + color * alpha).astype(np.uint8)).save(buf, "JPEG", quality=85)
+    Image.fromarray((pixels * keep + dim * (1 - keep)).astype(np.uint8)).save(buf, "JPEG", quality=85)
     return buf.getvalue()
 
 
@@ -196,6 +201,24 @@ def _detect_image_mime(image_bytes: bytes) -> str:
     return "image/jpeg"
 
 
+def run_model(inp: np.ndarray, cls: int | None = None) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Logits, embedding and the Grad-CAM map of class `cls` (the top answer by default)."""
+    backend_kind, engine = MODEL
+    if backend_kind == "onnx":
+        logits, emb, cams = engine.run(["logits", "embedding", "cams"], {"image": inp})
+        return logits[0], emb, cams[0, int(logits[0].argmax()) if cls is None else cls]
+    import torch
+    import torch.nn.functional as F
+    with torch.no_grad():
+        feats = engine.features(torch.from_numpy(inp))
+        emb = F.normalize(engine.avgpool(feats).flatten(1), dim=1).numpy()
+    feats.requires_grad_()
+    logits = engine.classifier(engine.avgpool(feats).flatten(1))[0]
+    grad, = torch.autograd.grad(logits.max() if cls is None else logits[cls], feats)
+    cam = torch.relu((grad.mean((2, 3), keepdim=True) * feats).sum(1))[0].detach().numpy()
+    return logits.detach().numpy(), emb, cam
+
+
 def predict_local(image_bytes: bytes, lang: str = "th") -> dict[str, Any]:
     if MODEL is None:
         raise HTTPException(status_code=503, detail="Model weights not found")
@@ -210,30 +233,9 @@ def predict_local(image_bytes: bytes, lang: str = "th") -> dict[str, Any]:
         )
         raise HTTPException(status_code=400, detail=msg) from exc
 
-    inp = preprocess_rgb(rgb)
-    backend_kind, engine = MODEL
-    if backend_kind == "onnx":
-        logits, emb, cams = engine.run(["logits", "embedding", "cams"], {"image": inp})
-        cam = cams[0, int(logits[0].argmax())]
-        probs = softmax_np(logits[0])
-        ood_sim = float((emb @ PROTOTYPES.T).max()) if PROTOTYPES is not None else 1.0
-    else:
-        import torch
-        import torch.nn.functional as F
-        tensor = torch.from_numpy(inp)
-        with torch.no_grad():
-            feats = engine.features(tensor)
-            pooled = engine.avgpool(feats).flatten(1)
-            logits = engine.classifier(pooled)
-            probs = torch.softmax(logits, dim=1)[0].numpy()
-            ood_sim = 1.0
-            if PROTOTYPES is not None:
-                emb = F.normalize(pooled, dim=1).numpy()
-                ood_sim = float((emb @ PROTOTYPES.T).max())
-        feats.requires_grad_()
-        top_logit = engine.classifier(engine.avgpool(feats).flatten(1))[0].max()
-        grad, = torch.autograd.grad(top_logit, feats)
-        cam = torch.relu((grad.mean((2, 3), keepdim=True) * feats).sum(1))[0].detach().numpy()
+    logits, emb, cam = run_model(preprocess_rgb(rgb))
+    probs = softmax_np(logits)
+    ood_sim = float((emb @ PROTOTYPES.T).max()) if PROTOTYPES is not None else 1.0
 
     ranked = sorted(
         ((CLASS_NAMES[i], float(probs[i]) * 100.0) for i in range(len(CLASS_NAMES))),
@@ -242,6 +244,10 @@ def predict_local(image_bytes: bytes, lang: str = "th") -> dict[str, Any]:
     )
     top_id, top_conf = ranked[0]
     is_custard = ood_sim >= OOD_THRESH
+    # A healthy result has no damage to point at, so skip the second look at double resolution
+    heatmap = None
+    if DISEASES[top_id]["part"] != "healthy":
+        heatmap = render_heatmap(rgb, cam, run_model(preprocess_rgb(rgb, 448), CLASS_NAMES.index(top_id))[2])
     return {
         "is_custard_apple": is_custard,
         "ood_sim": round(ood_sim, 3),
@@ -249,7 +255,7 @@ def predict_local(image_bytes: bytes, lang: str = "th") -> dict[str, Any]:
         "confidence_pct": round(top_conf, 2),
         "low_confidence": top_conf < 65.0,
         "top_predictions": [{"disease_id": k, "confidence_pct": round(v, 2)} for k, v in ranked[:3]],
-        "heatmap": render_heatmap(rgb, cam),
+        "heatmap": heatmap,
         "photo_issue": photo_issue(rgb),
     }
 

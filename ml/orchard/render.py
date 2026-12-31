@@ -33,7 +33,7 @@ def flat_ground():
     k = 241; g = 2.0 * np.sinh(np.linspace(-7.5, 7.5, k)); x, y = np.meshgrid(g, g, indexing="ij")  # ละเอียดใกล้ต้น กว้างถึงขอบฟ้า
     z = 0.03 * np.sin(1.7 * x + 0.6) * np.sin(1.3 * y) + 0.012 * np.sin(5.1 * x) * np.sin(4.3 * y + 1); z -= z[k // 2, k // 2]
     i, j = np.meshgrid(np.arange(k - 1), np.arange(k - 1), indexing="ij"); q = (i * k + j).ravel()
-    add("พื้นดิน", make_mesh("ground", {"v": np.c_[x.ravel(), y.ravel(), z.ravel()], "f": np.c_[q, q + k, q + k + 1, q + 1], "c": np.tile([0.27, 0.13, 0.075, 1.0], (k * k, 1))}, soil_material()))
+    add("พื้นดิน", make_mesh("ground", {"v": np.c_[x.ravel(), y.ravel(), z.ravel()], "f": np.c_[q, q + k, q + k + 1, q + 1], "c": np.tile([0.27, 0.13, 0.075, 0.0], (k * k, 1))}, soil_material()))
 
 
 def blocked(dg, start, way, dist=20.0):

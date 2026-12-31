@@ -9,7 +9,7 @@ from mathutils import Matrix, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import tree
-from orchard import SUN
+from orchard import PLOT, ROW, SUN
 
 scene: bpy.types.Scene = bpy.context.scene
 SUN_POWER = 4.0  # แสงแดด (วัตต์ต่อ ตร.ม.) ค่าอื่นเทียบจากค่านี้ แล้วกล้องวัดแสงเองอีกที
@@ -51,6 +51,24 @@ def add_tree(tr, mats, fruit_meshes, home=None):
 
 
 # ---------- วัสดุ
+raw = lambda v: getattr(v, "socket", v)
+
+
+class Num:
+    """ตัวเลขในวัสดุที่เขียนบวกลบคูณหารได้ตรงๆ แทนการต่อโหนด Math ทีละอัน"""
+    def __init__(self, n, socket):
+        self.n, self.socket = n, socket
+
+    def do(self, op, a, b=0.0):
+        return Num(self.n, self.n.math(op, raw(a), raw(b)))
+    __add__ = __radd__ = lambda a, b: a.do("ADD", a, b)
+    __mul__ = __rmul__ = lambda a, b: a.do("MULTIPLY", a, b)
+    __sub__ = lambda a, b: a.do("SUBTRACT", a, b)
+    __rsub__ = lambda a, b: a.do("SUBTRACT", b, a)
+    __truediv__ = lambda a, b: a.do("DIVIDE", a, b)
+    __mod__ = lambda a, b: a.do("FLOORED_MODULO", a, b)
+
+
 class Nodes:
     def __init__(self, name, tree_of=None):
         if tree_of is None:
@@ -81,8 +99,8 @@ class Nodes:
         tc = self.new("ShaderNodeTexCoord").outputs[coords]
         return self.new("ShaderNodeTexNoise", {"Vector": tc, "Scale": scale, "Detail": detail}).outputs[0]
 
-    def bump(self, height, strength, distance):
-        return self.new("ShaderNodeBump", {"Height": height, "Strength": strength, "Distance": distance}).outputs["Normal"]
+    def bump(self, height, strength, distance, normal=None):
+        return self.new("ShaderNodeBump", {"Height": height, "Strength": strength, "Distance": distance, **({} if normal is None else {"Normal": normal})}).outputs["Normal"]
 
     def color(self, name="tint", where="GEOMETRY"):
         return self.new("ShaderNodeAttribute", attribute_name=name, attribute_type=where).outputs["Color"]
@@ -143,14 +161,34 @@ def tree_materials(skin):
     return leaf_material(skin, False), leaf_material(skin, True), petiole_material(), bark_material()
 
 
+def farmland(n, base, zone, dist):
+    """ทับสีดิน base ด้วยแปลงไร่ตรงที่ zone ใกล้ 1 และเรือนยอดป่าตรงที่ zone ใกล้ 2; สูตรแปลงต้องตรงกับ orchard.cell; คืน (สี, ความสูงเป็นเมตร)"""
+    at = n.new("ShaderNodeTexCoord").outputs["Object"]; x, y, _ = (Num(n, s) for s in n.new("ShaderNodeSeparateXYZ", {0: at}).outputs); fn = lambda op, a, b=0.0: a.do(op, a, b); mul = lambda c, v: n.mix(1.0, c, raw(v), "MULTIPLY")
+    a = x * 0.88 + y * 0.47 + fn("SINE", y / 83 + 1) * 8; b = y * 0.88 - x * 0.47 + fn("SINE", x / 97 + 2) * 8; i = fn("FLOOR", a / PLOT[0]); t = b / PLOT[1] + i * 0.37; j = fn("FLOOR", t); u, v = a / PLOT[0] - i, t - j
+    edge = fn("MINIMUM", fn("MINIMUM", u, 1 - u) * PLOT[0], fn("MINIMUM", v, 1 - v) * PLOT[1]); kind = (i * 7 + j * 13 + i * j % 5) % 6; turn = (i + j) % 2; fade = Num(n, n.ramp(dist, 90, 320, 1.0, 0.0)); row = 0.5 + 0.5 * fn("COSINE", (a * turn + b * (1 - turn)) * (2 * np.pi / ROW)) * fade
+
+    def pick(*stops):  # สีตามชนิดแปลง 0-5
+        r = n.new("ShaderNodeValToRGB", {0: raw((kind + 0.5) / 6)}); cr = r.color_ramp; cr.interpolation = "CONSTANT"
+        for k, c in enumerate(stops):
+            e = cr.elements[0] if k == 0 else cr.elements.new(k / 6); e.position = k / 6; e.color = c
+        cr.elements.remove(cr.elements[-1]); return r.outputs[0], Num(n, r.outputs[1])
+    plant, much = pick((0.085, 0.135, 0.035, 0.8), (0.14, 0.18, 0.055, 0.95), (0.13, 0.058, 0.035, 0.6), (0.42, 0.33, 0.17, 0.75), (0.14, 0.15, 0.055, 0.9), (0.15, 0.155, 0.06, 0.75))  # พืช และสัดส่วนที่คลุมดิน
+    soil, lined = pick((0.27, 0.13, 0.075, 1), (0.2, 0.11, 0.065, 1), (0.27, 0.122, 0.068, 1), (0.27, 0.16, 0.1, 0.8), (0.33, 0.26, 0.14, 0), (0.3, 0.2, 0.11, 0))  # ดิน และความชัดของลายแถว
+    wide, fine = Num(n, n.noise(0.05, 5.0)), n.noise(0.9, 6.0); crop = mul(n.mix(raw(much * (1 - lined * 0.9 * (1 - row))), soil, plant), 0.45 + 1.1 * wide); crop = mul(crop, n.ramp(fine, 0.3, 0.7, 0.72, 1.28))
+    crop = n.mix(n.ramp(raw(edge + wide * 2), 1.6, 2.8), n.mix(n.ramp(fine, 0.42, 0.58), (0.12, 0.125, 0.045, 1), (0.3, 0.2, 0.115, 1)), crop)  # คันแปลงเป็นหญ้าปนดิน
+    tops = n.new("ShaderNodeTexVoronoi", {"Vector": at, "Scale": 0.12}).outputs; crown = Num(n, n.ramp(tops["Distance"], 0.0, 0.75, 1.0, 0.0)); luck = Num(n, n.new("ShaderNodeSeparateColor", {0: tops["Color"]}).outputs[0])
+    zone = Num(n, zone); wood = fn("MINIMUM", fn("MAXIMUM", zone - 1, 0.0), 1.0); farm = fn("MINIMUM", zone, 1.0); col = n.mix(raw(farm), base, crop); col = n.mix(raw(wood), col, mul(mul(base, 0.35 + 1.1 * crown), 0.65 + 0.8 * luck))
+    return col, raw(wood * crown * 3.5 + farm * (1 - wood) * lined * row * fade * 0.25)
+
+
 def soil_material(far=False):
     """ดินใช้สีจาก orchard.py แล้วเติมเม็ดดินละเอียด ไกลออกไปเม็ดดินจางลงจนเหลือแต่สี"""
-    n = Nodes("land" if far else "soil"); near = n.ramp(n.new("ShaderNodeCameraData").outputs["View Distance"], 4.0, 45.0, 1.0, 0.0); a, b, c = (0.08, 0.35, 1.6) if far else (3.2, 17.0, 95.0)
+    n = Nodes("land" if far else "soil"); dist = n.new("ShaderNodeCameraData").outputs["View Distance"]; near = n.ramp(dist, 4.0, 45.0, 1.0, 0.0); a, b, c = (0.08, 0.35, 1.6) if far else (3.2, 17.0, 95.0); at = n.new("ShaderNodeAttribute", attribute_name="tint").outputs
     grain = n.math("ADD", n.math("MULTIPLY", n.noise(a, 8.0), 0.45), n.math("ADD", n.math("MULTIPLY", n.noise(b, 8.0), 0.35), n.math("MULTIPLY", n.noise(c, 4.0), 0.2)))
-    col = n.mix(1.0, n.color(), n.mix(n.ramp(grain, 0.36, 0.64), (0.5, 0.47, 0.45, 1), (1.5, 1.5, 1.52, 1)), "MULTIPLY"); shade = {"Base Color": col, "Roughness": 0.95, "Specular IOR Level": 0.12}
+    col, lift = farmland(n, n.mix(1.0, at["Color"], n.mix(n.ramp(grain, 0.36, 0.64), (0.5, 0.47, 0.45, 1), (1.5, 1.5, 1.52, 1)), "MULTIPLY"), at["Alpha"], dist); nor = n.bump(lift, 1.0, 1.0)
     if not far:
-        crumb = n.new("ShaderNodeTexVoronoi", {"Vector": n.new("ShaderNodeTexCoord").outputs["Object"], "Scale": 42.0}).outputs["Distance"]; shade["Normal"] = n.bump(n.math("SUBTRACT", n.math("MULTIPLY", grain, 1.6), n.math("MULTIPLY", crumb, 0.35)), n.math("ADD", 0.25, n.math("MULTIPLY", near, 0.6)), 0.03)
-    out = n.new("ShaderNodeBsdfPrincipled", shade); return n.done(n.haze(out) if far else out)
+        crumb = n.new("ShaderNodeTexVoronoi", {"Vector": n.new("ShaderNodeTexCoord").outputs["Object"], "Scale": 42.0}).outputs["Distance"]; nor = n.bump(n.math("SUBTRACT", n.math("MULTIPLY", grain, 1.6), n.math("MULTIPLY", crumb, 0.35)), n.math("ADD", 0.25, n.math("MULTIPLY", near, 0.6)), 0.03, nor)
+    out = n.new("ShaderNodeBsdfPrincipled", {"Base Color": col, "Roughness": 0.95, "Specular IOR Level": 0.12, "Normal": nor}); return n.done(n.haze(out) if far else out)
 
 
 def daylight(skin):
@@ -162,7 +200,7 @@ def daylight(skin):
     setattr(sky, "dust_density" if old else "aerosol_density", 1.4); img = bpy.data.images.load(str(skin / "cloud.png"), check_existing=True); img.alpha_mode = "CHANNEL_PACKED"
     u = n.math("DIVIDE", n.math("ARCTAN2", y, x), 2 * np.pi); v = n.math("MINIMUM", n.math("MAXIMUM", n.math("SQRT", n.math("DIVIDE", n.math("ARCSINE", z), np.pi / 2)), 0.001), 0.999)
     cloud = n.new("ShaderNodeTexImage", {"Vector": n.new("ShaderNodeCombineXYZ", {0: u, 1: v}).outputs[0]}, image=img, extension="REPEAT").outputs; white = 1.4 * 0.85 * SUN_POWER / np.pi
-    glow = n.new("ShaderNodeBackground", {"Color": n.mix(cloud["Alpha"], n.mix(1.0, sky.outputs[0], (SKY_POWER,) * 3 + (1,), "MULTIPLY"), n.mix(1.0, cloud["Color"], (white, white * 0.98, white * 0.95, 1), "MULTIPLY"))})
+    glow = n.new("ShaderNodeBackground", {"Color": n.mix(cloud["Alpha"], n.mix(1.0, sky.outputs[0], (SKY_POWER,) * 3 + (1,), "MULTIPLY"), n.mix(1.0, n.mix(0.16, cloud["Color"], (1, 1, 1, 1)), (white, white * 0.98, white * 0.95, 1), "MULTIPLY"))})
     n.new("ShaderNodeOutputWorld", {"Surface": glow.outputs[0]})
 
 

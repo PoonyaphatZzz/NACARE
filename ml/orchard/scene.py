@@ -25,7 +25,7 @@ ap.add_argument("--gap", type=float, nargs=2, default=[4.0, 4.0])
 ap.add_argument("--pattern", choices=("grid", "stagger", "scatter"), default="grid")
 ap.add_argument("--jitter", type=float, default=0.12)
 ap.add_argument("--missing", type=float, default=0.0)
-ap.add_argument("--relief", type=float, default=2.4)
+ap.add_argument("--relief", type=float, default=3.0)
 ap.add_argument("--seed", type=int, default=1)
 ap.add_argument("--views", nargs="+", default=["1_drone", "2_walk", "3_top", "4_low", "5_ground"])
 ap.add_argument("--samples", type=int, default=256)
@@ -44,8 +44,9 @@ def foliage(name, far=False, thin=True):
     return n.done(n.haze(s) if far else s)
 
 
-def plastic():
-    n = Nodes("ท่อ"); return n.done(n.new("ShaderNodeBsdfPrincipled", {"Base Color": n.color(), "Roughness": 0.42}))
+def painted():
+    """ท่อน้ำ เพิง และถัง: ช่องที่ 4 ของสีคือความด้านของผิว"""
+    n = Nodes("ของใช้ในสวน"); at = n.new("ShaderNodeAttribute", attribute_name="tint").outputs; return n.done(n.new("ShaderNodeBsdfPrincipled", {"Base Color": at["Color"], "Roughness": at["Alpha"]}))
 
 
 def group(name):
@@ -77,7 +78,7 @@ def both(name, leaf, bark, a, b):
 
 
 def orchard_trees(field):
-    lod = 4 if L else 1; mats, fruit = tree_materials(args.skin), fruit_material(); fruits = [make_mesh(f"fruit{k}", tree.fruit_mesh(k, 8 if L else 72), fruit) for k in range(4)]; kinds = []; home = group("ต้นน้อยหน่า")
+    lod = 4 if L else 1; mats, fruit = tree_materials(args.skin), fruit_material(); fruits = [make_mesh(f"fruit{k}", tree.fruit_mesh(k, 6 if L else 72), fruit) for k in range(4)]; kinds = []; home = group("ต้นน้อยหน่า")
     for k in range(len(O.KINDS)):
         kinds.append(bpy.data.collections.new(f"ต้นแม่แบบ {k + 1}"))
         if (field.kind == k).any():
@@ -89,7 +90,7 @@ def orchard_trees(field):
 
 def floor(field, leaf):
     home, soil = group("พื้นดิน"), soil_material(); near, far = O.land(field, 0.16 if L else 0.05); add("ดินในแปลง", make_mesh("near", near, soil), home=home); add("ที่ดินไกล", make_mesh("far", far, soil_material(True)), home=home)
-    pipe = plastic(); [add("ท่อน้ำ", make_mesh("pipe", m, pipe), home=home) for m in O.pipes(field, 5 if L else 10)]
+    paint = painted(); [add(name, make_mesh(name, m, paint), home=home) for name, m in (*(("ท่อน้ำ", m) for m in O.pipes(field, 5 if L else 10)), ("เพิงพักคนสวน", O.shed(field)))]
     grass, solid = foliage("หญ้า"), foliage("ก้อนดินและกิ่ง", thin=False); T = O.tuft; mk = lambda ms, *mat: [make_mesh("ของบนพื้น", m, *mat) for m in ms]
     short = mk([T(k, *((22, 0.075, 0.055, 0.0052, 0.35, 3, 0.6) if L else (46, 0.055, 0.055, 0.0032, 0.35, 4, 0.6))) for k in range(6)], grass)
     kinds = {"หญ้าเตี้ย": short, "หญ้านอกแปลง": short, "หญ้ากลาง": mk([T(10 + k, *((20, 0.06, 0.17, 0.0065, 0.25, 3) if L else (42, 0.05, 0.17, 0.004, 0.25, 5))) for k in range(4)], grass), "หญ้าสูงรอบแปลง": mk([T(20 + k, *((24, 0.1, 0.42, 0.01, 0.3, 4, 0.15) if L else (60, 0.09, 0.42, 0.006, 0.3, 6, 0.15))) for k in range(4)], grass),
@@ -102,9 +103,10 @@ def floor(field, leaf):
 
 def around(field):
     home = group("ต้นไม้และเขารอบสวน"); leaf, bark = foliage("ใบไม้ฉากหลัง", True), foliage("เปลือกไม้ฉากหลัง", True, False)
-    for name, s, big, small, palm in zip(("แนวต้นไม้รอบแปลง", "ต้นไม้ไกล"), O.surround(field, L), (1700, 90) if L else (15000, 2600), (600, 50) if L else (5500, 900), (14, 6) if L else (60, 26)):
+    for name, s, big, small, palm in zip(("แนวต้นไม้รอบแปลง", "ต้นไม้ไกล"), O.surround(field, L), (1700, 64) if L else (15000, 2600), (600, 36) if L else (5500, 900), (14, 6) if L else (60, 26)):
         shapes = [O.big_tree(k, "dome" if k < 4 else "tall" if k < 7 else "bush", big if k < 7 else small, big > 99) for k in range(10)] + [O.fronds(k, k > 11, palm if k < 12 else max(palm // 2, 6)) for k in range(10, 14)]
         strew(name, s, [both("ต้นไม้", a, b, leaf, bark) for a, b in shapes], home)
+    strew("พืชไร่", O.crops(field, L), [make_mesh("พืชไร่", m, leaf) for m in [O.cassava(k, *((16, 1) if L else (60, 5))) for k in range(3)] + [O.cane(k, *((16, 0.09, 3) if L else (48, 0.045, 5))) for k in range(3)]], home)
 
 
 def birds(field, n=7, frames=250, still=60):
@@ -122,12 +124,12 @@ def birds(field, n=7, frames=250, still=60):
 
 
 def viewpoints(field):
-    """มุมกล้องคิดจากขนาดสวน: โดรนเฉียง เดินในแถว โดรนรอบแรกมองดิ่ง โดรนรอบสองใกล้ต้น และพื้นใต้ต้น"""
+    """มุมกล้องคิดจากขนาดสวน: โดรนเฉียงตามแนวแถว เดินในแถว โดรนรอบแรกมองดิ่ง โดรนรอบสองใกล้ต้น และพื้นใต้ต้น"""
     hx, hy = field.half; z = lambda x, y: float(field.ground(np.array([x]), np.array([y]))["z"][0]); at = lambda x, y, up: (x, y, z(x, y) + up); lane = 0.0 if field.rows % 2 == 0 else field.gap[1] / 2; far = max(hx, hy)
     row = field.rows - 1; mine = np.flatnonzero(field.r == row) if (field.r == row).any() else np.arange(len(field.xy)); t = mine[len(mine) // 3]; tx, ty = field.xy[t]; tz = field.z[t]; high = max((hx + 3.0) / np.tan(np.radians(27.2)), (hy + 3.0) / np.tan(np.radians(16.1)))
-    under = mine[min(len(mine) - 1, len(mine) // 3 + 1)]; ux, uy = field.xy[under]
-    return {"1_drone": (at(-hx - 0.3 * far - 4, -hy - 0.75 * far - 5, 6.5 + 0.5 * far), at(hx * 0.12, hy * 0.2, 2.6), 26), "2_walk": (at(-hx - 2.6, lane - 0.3, 1.6), at(hx, lane, 1.35), 24), "3_top": ((0, -0.01, high + float(field.z.mean())), (0, 0, 0), 35),
-            "4_low": ((tx + 1.5, ty - 2.9, tz + 2.35), (tx, ty, tz + 1.35), 32, 5.6), "5_ground": ((ux + 0.9, uy - 1.75, z(ux + 0.9, uy - 1.75) + 0.5), (ux - 0.1, uy + 0.2, field.z[under] + 0.12), 30, 7.1)}
+    under = mine[min(len(mine) - 1, len(mine) // 3 + 1)]; ux, uy = field.xy[under]; eye = np.array(at(-hx - 0.85 * far - 7, -0.25 * hy - 0.2 * far, 7 + 0.5 * far))
+    return {"1_drone": (eye, eye + [0.943, 0.253, -0.216], 26), "2_walk": (at(-hx - 2.6, lane - 0.3, 1.6), at(hx, lane, 1.35), 24), "3_top": ((0, -0.01, high + float(field.z.mean())), (0, 0, 0), 35),
+            "4_low": ((tx - 2.3, ty - 3.1, tz + 2.7), (tx, ty, tz + 1.05), 30, 5.6), "5_ground": ((ux + 0.9, uy - 1.75, z(ux + 0.9, uy - 1.75) + 0.5), (ux - 0.1, uy + 0.2, field.z[under] + 0.12), 30, 7.1)}
 
 
 start(); field = O.Field(args.rows, args.cols, args.gap, args.pattern, args.jitter, args.missing, args.relief, args.seed); daylight(args.skin); mats = orchard_trees(field); floor(field, mats[0]); around(field); birds(field)

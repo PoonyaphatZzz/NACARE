@@ -15,6 +15,9 @@ SUN = unit(np.array([0.62, -0.50, 0.62]))  # ทิศไปหาดวงอ�
 KINDS = ((1, 2.6, 3.0), (2, 2.3, 2.7), (3, 2.8, 3.2), (4, 2.5, 3.1), (5, 2.2, 2.6), (6, 2.7, 2.9))  # (เมล็ดสุ่ม, สูง, พุ่ม) ของต้นแม่แบบ
 
 
+PLOT, ROW = (96.0, 62.0), 1.2  # แปลงไร่รอบนอก กว้าง x ยาว และระยะแถวพืชไร่ (ม.)
+
+
 def ramp(v, lo, hi):
     t = np.clip((v - lo) / (hi - lo), 0, 1)
     return t * t * (3 - 2 * t)
@@ -39,10 +42,29 @@ def fbm(x, y, seed, octaves=4):
     return total
 
 
+def to_plot(x, y):
+    """พิกัดบนพื้น -> พิกัดแปลงไร่ เอียงและโค้งเล็กน้อยให้ไม่เป็นตารางหมากรุก"""
+    return 0.88 * x + 0.47 * y + 8 * np.sin(y / 83 + 1), 0.88 * y - 0.47 * x + 8 * np.sin(x / 97 + 2)
+
+
+def from_plot(a, b):
+    x, y = 0.88 * a - 0.47 * b, 0.47 * a + 0.88 * b
+    for _ in range(12):
+        u, v = a - 8 * np.sin(y / 83 + 1), b - 8 * np.sin(x / 97 + 2); x, y = (0.88 * u - 0.47 * v) / 0.9953, (0.47 * u + 0.88 * v) / 0.9953
+    return x, y
+
+
+def cell(a, b):
+    """แปลงไร่ที่พิกัดแปลง (a, b): ชนิด 0 มันสำปะหลัง 1 อ้อย 2 ไถใหม่ 3 ตอซัง 4 หญ้ารก 5 สวนมะม่วง, ระยะถึงขอบแปลง (ม.), ทิศแถว 0/1
+    kit.farmland ใช้สูตรเดียวกันในวัสดุ ถ้าแก้ต้องแก้คู่กัน"""
+    i = np.floor(a / PLOT[0]); t = b / PLOT[1] + 0.37 * i; j = np.floor(t); u, v = a / PLOT[0] - i, t - j
+    return (i * 7 + j * 13 + i * j % 5) % 6, np.minimum(np.minimum(u, 1 - u) * PLOT[0], np.minimum(v, 1 - v) * PLOT[1]), (i + j) % 2
+
+
 class Field:
     """gap = (ระยะระหว่างต้น, ระยะระหว่างแถว), pattern: grid แถวตรง / stagger สลับฟันปลา / scatter ไม่เป็นแถว, relief = ดินสูงต่ำต่างกันกี่เมตรในแปลง"""
 
-    def __init__(self, rows=6, cols=8, gap=(4.0, 4.0), pattern="grid", jitter=0.12, missing=0.0, relief=2.4, seed=1):
+    def __init__(self, rows=6, cols=8, gap=(4.0, 4.0), pattern="grid", jitter=0.12, missing=0.0, relief=3.0, seed=1):
         assert pattern in ("grid", "stagger", "scatter") and rows > 0 and cols > 0 and min(gap) >= 2 and 0 <= missing < 1
         rng = np.random.default_rng(seed); gap = np.array(gap, float); self.rows, self.cols, self.gap, self.pattern, self.seed = rows, cols, gap, pattern, seed
         self.half = np.array([cols - 1, rows - 1]) / 2 * gap; r, c = (a.ravel() for a in np.meshgrid(np.arange(rows), np.arange(cols), indexing="ij"))
@@ -83,7 +105,7 @@ class Field:
         return np.maximum(close, 0) + 430 * ramp(r, 3000, 4700) * (0.45 + 0.55 * face) * np.clip(1.35 * ridge(1900.0, 42) - 0.3, 0.05, 1.2)
 
     def ground(self, x, y):
-        """ทุกอย่างของดินที่จุด (x, y): z ความสูง, cover หญ้าคลุม 0-1, dry หญ้าแห้ง 0-1, bare ร่องล้อหรือถนน 0-1, c สีดิน (แสงสะท้อนเชิงเส้น)"""
+        """ทุกอย่างของดินที่จุด (x, y): z ความสูง, cover หญ้าคลุม 0-1, dry หญ้าแห้ง 0-1, bare ร่องล้อหรือถนน 0-1, c สีดิน (แสงสะท้อนเชิงเส้น), zone 0 ในสวน 1 ไร่ 2 ป่าเขา"""
         x, y = np.asarray(x, float), np.asarray(y, float); s = self.seed * 100; near = self.near(x, y)
         out = np.hypot(*(np.maximum(np.abs(a) - h, 0) for a, h in zip((x, y), self.half))); far = np.hypot(x, y); lane = np.zeros(x.shape); rim = lane
         if self.pattern != "scatter":  # ร่องล้อคู่กลางทุกช่องแถว
@@ -94,21 +116,18 @@ class Field:
         cover = (0.5 + 0.5 * ramp(fbm(x / 4.5, y / 4.5, s + 8, 3), -0.6, 0.45)) * (1 - 0.92 * patch * ramp(-out, -9, -2)) * (1 - 0.86 * trunk) * (1 - 0.95 * bare)
         dry = np.clip(0.42 + 0.55 * fbm(x / 8, y / 8, s + 9, 3) + 0.25 * noise(x / 1.4, y / 1.4, s + 10), 0, 1)
         lump = fbm(x / 0.5, y / 0.5, s + 11, 3) * ramp(-far, -90, -40)
-        z = self.roll(x, y, self.k) - self.z0 + self.hills(x, y) + 0.12 * np.exp(-(near / 0.8) ** 2) * (1 + 0.35 * noise(x / 0.7, y / 0.7, s + 12)) - 0.05 * lane + 0.016 * rim - 0.07 * track - 0.045 * wheel + lump * (0.022 - 0.012 * cover) * (1 - 0.6 * bare)
+        z = self.roll(x, y, self.k) * (1 - 0.8 * ramp(out, 14, 70)) - self.z0 + 6 * noise(x / 230 + 0.3, y / 230 + 0.7, s + 19) * ramp(out, 25, 170) + self.hills(x, y) + 0.12 * np.exp(-(near / 0.8) ** 2) * (1 + 0.35 * noise(x / 0.7, y / 0.7, s + 12)) - 0.05 * lane + 0.016 * rim - 0.07 * track - 0.045 * wheel + lump * (0.022 - 0.012 * cover) * (1 - 0.6 * bare)
         damp = ramp(fbm(x / 1.7, y / 1.7, s + 13, 4), -0.7, 0.8); soil = mix([0.35, 0.172, 0.098], [0.205, 0.092, 0.052], damp); soil = mix(soil, [0.33, 0.135, 0.07], 0.6 * track)
         c = mix(soil, mix([0.115, 0.118, 0.045], [0.33, 0.265, 0.145], dry), 0.86 * cover); c = mix(c, [0.155, 0.1, 0.06], 0.5 * np.exp(-(near / 1.15) ** 2))
-        a, b = 0.88 * x + 0.47 * y + 9 * noise(x / 130, y / 130, s + 14), 0.88 * y - 0.47 * x + 9 * noise(x / 110, y / 110, s + 15); i = np.floor(a / 92).astype(int); j = np.floor(b / 58 + 0.37 * i).astype(int)  # แปลงไร่รอบนอก
-        crop = np.array([[0.062, 0.105, 0.026], [0.115, 0.15, 0.045], [0.235, 0.12, 0.068], [0.33, 0.262, 0.145], [0.05, 0.075, 0.024], [0.085, 0.125, 0.034]])[(i * 7 + j * 13 + (i * j) % 5) % 6]
-        edge = np.minimum(np.abs(a / 92 - i - 0.5), np.abs(b / 58 + 0.37 * i - j - 0.5) * 1.0); self_edge = ramp(edge, 0.44, 0.49)
-        c = mix(c, mix(crop, [0.055, 0.07, 0.025], self_edge) * (1 + 0.3 * fbm(x / 14, y / 14, s + 16, 3))[..., None], ramp(out, 34, 60) * (1 - track)); wood = ramp(self.hills(x, y), 6, 22)
-        c = mix(c, np.array([0.03, 0.05, 0.016]) * (1 + 0.5 * fbm(x / 22, y / 22, s + 17, 4))[..., None], wood)
-        return {"z": z, "cover": cover, "dry": dry, "bare": bare, "near": near, "out": out, "wood": wood, "c": np.clip(c * (1 + 0.12 * noise(x / 0.23, y / 0.23, s + 18) * ramp(-far, -60, -25))[..., None], 0.004, 0.9)}
+        farm = ramp(out + 4 * noise(x / 38, y / 38, s + 14), 31, 33) * (1 - track); wood = ramp(self.hills(x, y), 6, 22)
+        c = mix(mix(c, [0.1, 0.11, 0.045], farm), np.array([0.03, 0.05, 0.016]) * (1 + 0.5 * fbm(x / 22, y / 22, s + 17, 4))[..., None], wood)
+        return {"z": z, "cover": cover, "dry": dry, "bare": bare, "near": near, "out": out, "wood": wood, "zone": farm + wood, "c": np.clip(c * (1 + 0.12 * noise(x / 0.23, y / 0.23, s + 18) * ramp(-far, -60, -25))[..., None], 0.004, 0.9)}
 
 
 # ---------- แผ่นดิน
-def sheet(x, y, z, c, keep=None):
+def sheet(x, y, z, c, zone=1.0):
     n, m = x.shape; i, j = np.meshgrid(np.arange(n - 1), np.arange(m - 1), indexing="ij"); q = (i * m + j).ravel()
-    return {"v": np.c_[x.ravel(), y.ravel(), z.ravel()], "f": np.c_[q, q + m, q + m + 1, q + 1], "c": np.c_[c.reshape(-1, 3), np.ones(n * m)]}
+    return {"v": np.c_[x.ravel(), y.ravel(), z.ravel()], "f": np.c_[q, q + m, q + m + 1, q + 1], "c": np.c_[c.reshape(-1, 3), np.ravel(zone * np.ones(x.shape))]}
 
 
 def land(field, step):
@@ -116,11 +135,11 @@ def land(field, step):
     def line(h):
         inner = np.arange(0, h + 9, step); outer = [inner[-1]]
         while outer[-1] < 170:
-            outer.append(outer[-1] + max(step, (outer[-1] - inner[-1]) * 0.075))
+            outer.append(outer[-1] + max(step, (outer[-1] - inner[-1]) * 0.045))
         a = np.r_[inner, outer[1:]]; return np.r_[-a[:0:-1], a]
-    x, y = np.meshgrid(line(field.half[0]), line(field.half[1]), indexing="ij"); g = field.ground(x, y); near = sheet(x, y, g["z"], g["c"])
+    x, y = np.meshgrid(line(field.half[0]), line(field.half[1]), indexing="ij"); g = field.ground(x, y); near = sheet(x, y, g["z"], g["c"], g["zone"])
     n = 1080 if step < 0.1 else 540; a = np.linspace(0, 2 * np.pi, n + 1); r = np.geomspace(125, 7500, 150 if step < 0.1 else 90)
-    r, a = np.meshgrid(r, a, indexing="ij"); x, y = r * np.cos(a), r * np.sin(a); g = field.ground(x, y); return near, sheet(x, y, g["z"] - 0.8 * ramp(-r, -190, -150), g["c"])
+    r, a = np.meshgrid(r, a, indexing="ij"); x, y = r * np.cos(a), r * np.sin(a); g = field.ground(x, y); return near, sheet(x, y, g["z"] - 0.8 * ramp(-r, -190, -150), g["c"], g["zone"])
 
 
 # ---------- พืชคลุมดินและเศษบนพื้น
@@ -166,7 +185,7 @@ def litter(seed, lod=2):
     """ใบน้อยหน่าแห้งม้วนงอนอนบนพื้น ใช้ลายใบแก่ช่องที่ 6 ของ leaf.py"""
     rng = np.random.default_rng(seed); n = 3; az = rng.uniform(0, 6.28, n); f = np.c_[np.cos(az), np.sin(az), rng.uniform(-0.05, 0.2, n)]; f = unit(f); up = unit(UP + rng.normal(0, 0.3, (n, 3))); nor = unit(up - f * (up * f).sum(1, keepdims=True))
     m = tree.leaves({"base": np.c_[rng.uniform(-0.12, 0.12, (n, 2)), np.full(n, 0.014)], "f": f, "n": nor, "size": rng.uniform(0.085, 0.13, n), "young": np.zeros(n)}, rng, lod)
-    m["uv"] = (m["uv"] * [4, 2] % 1 + [2, 1]) / [4, 2]; m["v"][:, 2] = np.maximum(m["v"][:, 2], 0.003) + rng.uniform(0, 0.004); m["c"][:, :3] = np.repeat(np.array([0.62, 0.5, 0.95]) * rng.uniform(0.45, 1.15, (n, 1)) * (1 + rng.normal(0, 0.08, (n, 3))), len(m["v"]) // n, 0); m.pop("torn"); return m
+    m["uv"] = (m["uv"] * [4, 2] % 1 + [2, 1]) / [4, 2]; m["v"][:, 2] = np.maximum(m["v"][:, 2], 0.003) + rng.uniform(0, 0.004); m["c"][:, :3] = np.repeat(np.array([[0.62, 0.5, 0.95], [0.4, 0.26, 0.62], [0.34, 0.24, 0.66], [0.52, 0.42, 1.3], [0.24, 0.17, 0.5]])[rng.permutation(5)[:n]] * rng.uniform(0.6, 1.1, (n, 1)) * (1 + rng.normal(0, 0.08, (n, 3))), len(m["v"]) // n, 0); m.pop("torn"); return m
 
 
 def clod(seed, res=6):
@@ -181,6 +200,41 @@ def stick(seed, sides=6):
     for i in rng.integers(1, len(p) - 1, 2):
         q, w = tree.grow(rng, p[i], unit(np.array([0.7, rng.choice([-1, 1]) * 0.7, 0.15])), L * rng.uniform(0.2, 0.4), r[i] * 0.7, 0.0012, wobble=0.1, step=0.04); q[:, 2] = np.maximum(q[:, 2], 0.004); parts.append((q, w, 4))
     m = tree.tubes(parts, rng, sides); m["c"][:, :3] = np.array([0.24, 0.19, 0.15]) * rng.uniform(0.6, 1.3); return m
+
+
+def cassava(seed, leaves=60, lobes=5):
+    """ต้นมันสำปะหลังสูงราวเมตรครึ่ง ใบแฉกรวมกันด้านบน"""
+    rng = np.random.default_rng(seed); r = 0.52 * rng.uniform(0.02, 1, leaves) ** 0.5; w = np.arange(leaves) * GOLDEN + rng.normal(0, 0.3, leaves); tip = np.c_[r * np.cos(w), r * np.sin(w), 1.5 - 2.0 * r ** 2 - rng.uniform(0, 0.5, leaves)]; k = np.repeat(np.arange(leaves), lobes); n = len(k)
+    leaf = strips(tip[k], w[k] + np.tile(np.linspace(-1.3, 1.3, lobes) if lobes > 1 else [0.0], leaves), rng.uniform(0.13, 0.2, leaves)[k] * (1 if lobes > 1 else 1.9), np.full(n, 0.042 if lobes > 1 else 0.24), rng.uniform(1.0, 1.5, leaves)[k], rng.uniform(0.2, 0.8, leaves)[k], np.array([0.085, 0.14, 0.034]) * rng.uniform(0.7, 1.35, (leaves, 1))[k], 3, oval=True)
+    stem = tree.tubes([(np.array([[0, 0, -0.05], [q[0] * 0.4, q[1] * 0.4, 0.5], [q[0], q[1], 1.15]]), np.array([0.016, 0.013, 0.009]), 4) for q in rng.uniform(-0.3, 0.3, (3, 2))], rng, 5); stem["c"][:, :3] = [0.2, 0.13, 0.09]; return join(leaf, stem)
+
+
+def cane(seed, n=48, width=0.045, rows=5):
+    """กออ้อยสูงราวสองเมตรครึ่ง ใบยาวโค้ง ใบล่างแห้ง"""
+    rng = np.random.default_rng(seed); w = rng.uniform(0, 2 * np.pi, n); z = np.sort(rng.uniform(0.1, 1.8, n)); r = 0.22 * rng.uniform(0, 1, n) ** 0.5; col = mix(STRAW * 0.8, [0.15, 0.2, 0.05], ramp(z + rng.normal(0, 0.15, n), 0.35, 0.8)) * rng.uniform(0.75, 1.25, (n, 1))
+    return strips(np.c_[r * np.cos(w), r * np.sin(w), z - 0.1], w + rng.normal(0, 0.5, n), rng.uniform(0.9, 1.4, n), width * rng.uniform(0.8, 1.2, n), rng.uniform(0.1, 0.45, n), rng.uniform(0.7, 2.0, n), col, rows, 0.15)
+
+
+def shed(field):
+    """เพิงพักคนสวนหลังคาสังกะสี แคร่ไม้ ตะกร้าผลไม้ และถังน้ำ มุมตะวันออกเฉียงเหนือ; ช่องที่ 4 ของสีคือความด้านของผิว"""
+    rng = np.random.default_rng(field.seed); parts = []; wood = lambda: np.array([0.2, 0.135, 0.085]) * rng.uniform(0.7, 1.25)
+    def box(c, s, col, rough=0.85):
+        q = np.array([[x, y, z] for z in (-1, 1) for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1))]) / 2 * s + c; f = np.array([[3, 2, 1, 0], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]])
+        parts.append({"v": q[f.ravel()], "f": np.arange(24).reshape(6, 4), "c": np.tile([*col, rough], (24, 1))})
+    for x in (-2.0, 0, 2.0):
+        for y in (-1.35, 1.35):
+            box((x, y, 1.05), (0.1, 0.1, 2.9), wood())
+    for y in np.arange(-1.3, 1.31, 0.2):
+        box((0, y, 0.55), (4.3, 0.175, 0.035), wood())
+    for z in np.arange(0.72, 1.5, 0.21):
+        box((0, 1.38, z), (4.2, 0.025, 0.19), wood())
+    for k, col in enumerate(([0.45, 0.03, 0.02], [0.03, 0.12, 0.4], [0.45, 0.03, 0.02], [0.05, 0.25, 0.07])):
+        box((-1.3 + 0.62 * k, 0.75 - 0.1 * (k % 2), 0.73), (0.52, 0.36, 0.3), col, 0.5)
+    x = np.linspace(-2.6, 2.6, 281)  # สังกะสีลูกฟูก
+    for sg in (-1, 1):
+        u, v = np.meshgrid(x, np.linspace(0, 1, 9), indexing="ij"); rust = ramp(fbm(u / 1.1 + 5 * sg, v * 1.6, 7, 4) + 0.35 * v, 0.15, 0.7); m = sheet(u, sg * (2.0 * v), 2.95 - 0.62 * v + 0.011 * np.sin(2 * np.pi * u / 0.076), mix([0.42, 0.43, 0.43], [0.24, 0.115, 0.06], rust), 0.38 + 0.4 * rust); parts.append(m)
+    tank = tree.tubes([(np.array([[3.7, 0.2, z] for z in (0.45, 0.46, 1.7, 1.86, 1.95, 1.96)]), np.array([0.02, 0.56, 0.56, 0.45, 0.2, 0.01]), 4)], rng, 32); tank["c"] = np.tile([0.03, 0.13, 0.36, 0.4], (len(tank["v"]), 1)); box((3.7, 0.2, 0.17), (1.3, 1.3, 0.6), [0.33, 0.32, 0.3], 0.9)
+    m = join(*parts, tank); w, at = -0.45, field.half + [7.5, 7.0]; rot = np.array([[np.cos(w), np.sin(w), 0], [-np.sin(w), np.cos(w), 0], [0, 0, 1]]); m["v"] = m["v"] @ rot + [*at, float(field.ground(*(at[:, None] + 1.5 * np.array([[-1, 1, 0], [0, 0, 1]])))["z"].min())]; return m
 
 
 # ---------- ต้นไม้รอบสวน เขา และนก
@@ -248,25 +302,43 @@ def cover_crop(field, amount=1.0):
             "กิ่งตัดทิ้ง": scatter(field, 9, 2.6 * amount ** 0.5, lambda g, _: 0.25 + 0.75 * ramp(g["near"], 0.8, 1.8) * (g["out"] < 2), 5, wide(0.7, 1.3), tilt=0.03)}
 
 
+def rows(field, kind, gap, lo, hi, rng, shake=0.08):
+    """ต้นพืชที่ปลูกเป็นแถวในแปลงไร่ชนิด kind ห่างจากสวน lo-hi ม.; gap = (ระหว่างแถว, ระหว่างต้น)"""
+    R = hi + np.hypot(*field.half) + 10; u, v = (a.ravel() for a in np.meshgrid(*(np.arange(-(R // g), R // g + 1) * g for g in gap))); P = []
+    for turn, (a, b) in enumerate(((v, u), (u, v))):
+        k, d, t = cell(a, b); ok = (k == kind) & (t == turn) & (d > 2.4); P.append(np.stack(from_plot(a[ok], b[ok]), 1))
+    p = np.vstack(P); p += rng.normal(0, shake, p.shape); out = np.hypot(*np.maximum(np.abs(p) - field.half, 0).T); return p[(out > lo) & (out < hi) & (np.abs(p[:, 0] - field.road(p[:, 1])) > 3.5)]
+
+
+def standing(field, rng, P, K, S):
+    """รวมกลุ่มต้นไม้ (ตำแหน่ง แบบ ขนาด) เป็นรายการโปรยพร้อมความสูงดินและสีที่ต่างกันเล็กน้อย"""
+    xy = np.vstack(P); n = len(xy); z = field.ground(*xy.T)["z"]
+    return {"p": np.c_[xy, z - 0.1], "rot": np.c_[np.zeros((n, 2)), rng.uniform(0, 2 * np.pi, n)], "size": np.concatenate(S), "kind": np.concatenate(K), "shade": np.c_[np.tile(rng.uniform(0.72, 1.3, (n, 1)), 3) * (1 + rng.normal(0, 0.06, (n, 3))), np.ones(n)]}
+
+
+def crops(field, light=False):
+    """พืชไร่เป็นแถวในแปลงใกล้สวน แบบ 0-2 มันสำปะหลัง 3-5 อ้อย ไกลกว่านี้เห็นแค่ลายแถวในวัสดุ"""
+    rng = np.random.default_rng([field.seed, 70]); w = 1 + light; P = [rows(field, k, (ROW * w, gap * w), 35, 190, rng) for k, gap in ((0, 1.0), (1, 0.85))]
+    return standing(field, rng, P, [rng.integers(3 * k, 3 * k + 3, len(p)) for k, p in enumerate(P)], [rng.uniform(0.8, 1.2, len(p)) * (1 + 0.45 * light) for p in P])
+
+
 def surround(field, light=False):
-    """ต้นไม้รอบสวน แบบ 0-3 พุ่มกว้าง 4-6 สูงชะลูด 7-9 ไม้พุ่ม 10-11 มะพร้าว 12-13 กล้วย; คืน (แนวรอบแปลง, แนวเขตไร่กับป่าบนเขา)"""
+    """ต้นไม้รอบสวน แบบ 0-3 พุ่มกว้าง 4-6 สูงชะลูด 7-9 ไม้พุ่ม 10-11 มะพร้าว 12-13 กล้วย; คืน (แนวรอบแปลง, แนวขอบไร่ สวนมะม่วง และป่าบนเขา)"""
     rng = np.random.default_rng([field.seed, 50]); hx, hy = field.half; P, K, S = [], [], []
     def put(xy, kinds, lo, hi):
         P.append(xy); K.append(rng.choice(kinds, len(xy))); S.append(rng.uniform(lo, hi, len(xy)))
-    a, b = hx + 44, hy + 17  # แนวกันลมด้านเหนือหนาแน่น ด้านตะวันออกโปร่งกว่า ด้านใต้เปิดโล่ง
+    a, b = hx + 44, hy + 17  # แนวกันลมด้านเหนือหนาแน่น ด้านตะวันออกโปร่งกว่า ด้านใต้และตะวันตกเปิดโล่งให้กล้องโดรน
     x = np.arange(-a, a, 2.7); put(np.c_[x + rng.normal(0, 0.9, len(x)), b + 5 * fbm(x / 30, 0 * x, 3, 2) + rng.normal(0, 1.3, len(x))], [0, 1, 2, 3, 4, 5, 6, 0, 1], 0.55, 1.05)
     x = np.arange(-a, a, 1.5); put(np.c_[x + rng.normal(0, 0.6, len(x)), b - 3 + 5 * fbm(x / 30, 0 * x, 3, 2) + rng.normal(0, 0.9, len(x))], [7, 8, 9], 0.6, 1.5)
     y = np.arange(-hy - 6, b, 5.5); put(np.c_[hx + 21 + rng.normal(0, 2.2, len(y)), y + rng.normal(0, 1.5, len(y))], [0, 1, 2, 4, 5, 7, 8, 9], 0.5, 0.95)
-    y = np.arange(-hy - 4, b, 8.0); put(np.c_[-hx - 17 + rng.normal(0, 2.5, len(y)), y + rng.normal(0, 2.5, len(y))], [2, 3, 6, 7, 8, 9], 0.45, 0.85)
-    put(np.array([[hx + 15, hy + 11], [hx + 17.5, hy + 12.5], [-hx - 13, hy + 12], [hx + 27, hy + 4]]), [10, 11], 0.8, 1.05); put(np.array([[-hx - 11.5, hy + 8], [-hx - 13, hy + 9.4], [-hx - 12.6, hy + 7], [hx + 14, hy + 8.6], [hx + 15.4, hy + 7.8]]), [12, 13], 0.8, 1.2)
-    n_near = sum(map(len, P))
+    y = np.arange(-hy - 4, b, 4.5); put(np.c_[-hx - 17 + rng.normal(0, 2.5, len(y)), y + rng.normal(0, 2.5, len(y))], [7, 8, 9], 0.35, 0.8)
+    put(np.array([[hx + 15, hy + 11], [hx + 17.5, hy + 12.5], [-hx - 13, hy + 12], [hx + 27, hy + 4]]), [10, 11], 0.8, 1.05); put(np.array([[-hx - 11.5, hy + 8], [-hx - 13, hy + 9.4], [-hx - 12.6, hy + 7], [hx + 14, hy + 8.6], [hx + 15.4, hy + 7.8]]), [12, 13], 0.8, 1.2); near = standing(field, rng, P, K, S); P, K, S = [], [], []
     def zone(n, lo, hi, chance, *how):
-        r, w = np.sqrt(rng.uniform(lo ** 2, hi ** 2, n)), rng.uniform(0, 2 * np.pi, n); xy = np.c_[r * np.cos(w), r * np.sin(w)]; g = field.ground(*xy.T); xy = xy[rng.random(n) < chance(g, xy)]; put(xy, *how)
-    clump = lambda xy, q: ramp(fbm(xy[:, 0] / q, xy[:, 1] / q, 77, 3), 0.1, 0.5); open_south = lambda xy: 1 - ramp(-xy[:, 1], 10, 40) * ramp(-np.hypot(*xy.T), -150, -90)
-    m = 0.12 if light else 1.0; zone(int(26000 * m), 60, 800, lambda g, xy: (1 - g["wood"]) * (0.04 + 0.5 * clump(xy, 60)) * open_south(xy), [0, 1, 2, 3, 4, 5, 7, 8, 9, 10], 0.6, 1.15); zone(int(52000 * m), 420, 2100, lambda g, xy: g["wood"] * 0.8, [0, 1, 2, 3], *((1.6, 3.0) if light else (0.9, 1.6)))
-    xy = np.vstack(P); n = len(xy); z = field.ground(*xy.T)["z"]
-    s = {"p": np.c_[xy, z - 0.1], "rot": np.c_[np.zeros((n, 2)), rng.uniform(0, 2 * np.pi, n)], "size": np.concatenate(S), "kind": np.concatenate(K), "shade": np.c_[np.tile(rng.uniform(0.72, 1.3, (n, 1)), 3) * (1 + rng.normal(0, 0.06, (n, 3))), np.ones(n)]}
-    return {k: v[:n_near] for k, v in s.items()}, {k: v[n_near:] for k, v in s.items()}
+        r, w = np.sqrt(rng.uniform(lo ** 2, hi ** 2, n)), rng.uniform(0, 2 * np.pi, n); xy = np.c_[r * np.cos(w), r * np.sin(w)]; g = field.ground(*xy.T); put(xy[rng.random(n) < chance(g, xy)], *how)
+    clump = lambda xy: ramp(fbm(xy[:, 0] / 60, xy[:, 1] / 60, 77, 3), -0.25, 0.4); hedge = lambda xy: ramp(-cell(*to_plot(*xy.T))[1], -4.5, -1); m = 0.12 if light else 1.0
+    zone(int(90000 * m), 45, 800, lambda g, xy: (g["zone"] > 0.9) * (1 - g["wood"]) * (0.006 + 0.8 * hedge(xy) * clump(xy)), [0, 1, 2, 3, 4, 5, 7, 8, 9, 8, 10], 0.5, 1.1)
+    zone(int(52000 * m), 420, 1150, lambda g, xy: 0.95 * g["wood"], [0, 1, 2, 3], *((1.7, 3.2) if light else (0.9, 1.6))); zone(int(40000 * m), 1150, 2200, lambda g, xy: 0.85 * g["wood"], [0, 1, 2, 3], *((2.0, 3.8) if light else (1.1, 2.0)))
+    put(rows(field, 5, (7.2, 7.2), 34, 200 if light else 420, rng, 0.35), [0, 1, 2, 3], 0.42, 0.62); return near, standing(field, rng, P, K, S)
 
 
 def pipes(field, sides=8):
@@ -279,7 +351,7 @@ def pipes(field, sides=8):
     out = [tree.tubes(p, rng, sides) if p else None for p in (blue, black)]
     for m, c in zip(out, ([0.05, 0.3, 0.52], [0.018, 0.018, 0.02])):
         if m:
-            m["c"][:, :3] = c
+            m["c"][:] = [*c, 0.42]
     return [m for m in out if m]
 
 
@@ -298,12 +370,13 @@ if __name__ == "__main__":
     for kw, n in (({}, 48), ({"pattern": "stagger"}, 48), ({"pattern": "scatter", "seed": 3}, 48), ({"missing": 0.25}, 36), ({"rows": 20, "cols": 25, "gap": (3, 3)}, 500), ({"rows": 1, "cols": 1}, 1)):
         q = Field(**kw); d = np.hypot(*(q.xy[:, None] - q.xy[None]).transpose(2, 0, 1)) + 99 * np.eye(len(q.xy)); assert len(q.xy) == n and d.min() > 0.55 * q.gap.min(), (kw, d.min())
         assert len(set(zip(q.r, q.c))) == n; ex = np.array([[0.075, 0], [-0.075, 0], [0, 0.075], [0, -0.075]]); low = q.ground(*(q.xy[:, None] + ex).reshape(-1, 2).T)["z"].reshape(-1, 4).min(1); assert (q.z - low < 0.05).all()  # โคนต้นฝังดิน 6 ซม. จึงไม่ลอยแม้อยู่บนเนิน
-    g = F.ground(*np.meshgrid(np.linspace(-14, 14, 300), np.linspace(-10, 10, 200))); assert 1.9 < np.ptp(g["z"]) < 3.2 and 0 <= g["cover"].min() and g["cover"].max() <= 1 and g["cover"][g["bare"] > 0.7].mean() < 0.35 < g["cover"][g["bare"] < 0.05].mean()
-    for m in (*land(F, 0.4), tuft(1, 40, 0.05, 0.06, 0.003, 0.3), tuft(2, 40, 0.1, 0.15, 0.003, 1, lie=1), weed(1), weed(2), litter(1), clod(1), stick(1), *big_tree(1, "dome", 3000), *big_tree(2, "tall", 3000), big_tree(3, "bush", 900)[0], *fronds(1, True, 12), *fronds(2, False, 20), egret(0.6), egret(-0.4), *pipes(F)):
+    g = F.ground(*np.meshgrid(np.linspace(-14, 14, 300), np.linspace(-10, 10, 200))); assert 2.4 < np.ptp(g["z"]) < 4.0 and 0 <= g["cover"].min() and g["cover"].max() <= 1 and g["cover"][g["bare"] > 0.7].mean() < 0.35 < g["cover"][g["bare"] < 0.05].mean()
+    for m in (*land(F, 0.4), tuft(1, 40, 0.05, 0.06, 0.003, 0.3), tuft(2, 40, 0.1, 0.15, 0.003, 1, lie=1), weed(1), weed(2), litter(1), clod(1), stick(1), cassava(1), cassava(2, 14, 1), cane(1), shed(F), *big_tree(1, "dome", 3000), *big_tree(2, "tall", 3000), big_tree(3, "bush", 900)[0], *fronds(1, True, 12), *fronds(2, False, 20), egret(0.6), egret(-0.4), *pipes(F)):
         assert np.isfinite(m["v"]).all() and m["f"].min() == 0 and m["f"].max() == len(m["v"]) - 1 and len(m["c"]) == len(m["v"]) and (m["c"] >= 0).all()
+    a, b = np.random.default_rng(0).uniform(-300, 300, (2, 500)); assert np.abs(np.array(to_plot(*from_plot(a, b))) - [a, b]).max() < 1e-4
     near, far = surround(F, True)
-    for name, s in {**cover_crop(F, 0.1), "รอบแปลง": near, "ไกล": far}.items():
+    for name, s in {**cover_crop(F, 0.1), "รอบแปลง": near, "ไกล": far, "พืชไร่": crops(F, True)}.items():
         assert len(s["p"]) == len(s["rot"]) == len(s["size"]) == len(s["kind"]) == len(s["shade"]) > 50 and np.isfinite(s["p"]).all() and (s["size"] > 0).all(), name
-    full = cover_crop(F); print("ผ่าน | ของบนพื้น", {k: len(v["p"]) for k, v in full.items()}, "| ต้นไม้รอบสวน", [len(s["p"]) for s in surround(F)], "| ดินสูงต่ำ", round(float(np.ptp(g["z"])), 2), "ม.")
+    full = cover_crop(F); print("ผ่าน | ของบนพื้น", {k: len(v["p"]) for k, v in full.items()}, "| ต้นไม้รอบสวน", [len(s["p"]) for s in surround(F)], "| พืชไร่", len(crops(F)["p"]), "| ดินสูงต่ำ", round(float(np.ptp(g["z"])), 2), "ม.")
     if len(sys.argv) > 1:
         sketch(F, sys.argv[1])

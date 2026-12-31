@@ -566,6 +566,7 @@
     .trust li:last-child, .trust p:last-child { margin-bottom: 0; }
     .trust table { width: 100%; border-collapse: collapse; margin-bottom: 10px; }
     .trust th, .trust td { padding: 9px 10px 9px 0; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+    .trust td:last-child { white-space: nowrap; padding-right: 0; }
     .trust th { font-size: 0.85rem; color: var(--text-muted); font-weight: 600; }
     .rate { display: grid; grid-template-columns: 150px minmax(0, 1fr) 104px; gap: 12px; align-items: center; margin-bottom: 9px; font-size: 0.94rem; }
     .rate i { height: 10px; border-radius: 99px; background: linear-gradient(90deg, var(--green-mid) var(--v), var(--surface-muted) 0); }
@@ -1182,7 +1183,9 @@
             <tr><td><strong>ค่อนข้างมั่นใจ</strong></td><td>90–99%</td><td>ราว 7 ใน 10</td></tr>
             <tr><td><strong>ควรถ่ายซ้ำ</strong></td><td>65–90%</td><td>ไม่ถึงครึ่ง</td></tr>
             <tr><td><strong>AI ไม่แน่ใจ</strong></td><td>ต่ำกว่า 65%</td><td>ราว 4 ใน 10</td></tr>
+            <tr><td><strong>ตรวจซ้ำด้วย Gemini แล้ว</strong></td><td>ต่ำกว่า 65% หรือภาพไม่คล้ายน้อยหน่า</td><td>ยังไม่ได้วัด</td></tr>
           </table>
+          <p><strong>ตัวเลขนี้ใช้ได้กับภาพน้อยหน่าเท่านั้น</strong> ถ้าถ่ายพืชอื่น AI อาจขึ้นว่า "มั่นใจ" ทั้งที่ผิดได้</p>
           <p class="muted">"จุดบนผล" และ "ผลปกติ" พลาดบ่อยกว่าโรคอื่น ถ้าคะแนนไม่เกิน 99% เราจะแนะนำให้ถ่ายซ้ำเสมอ และ "จุดบนผล" จะไม่ขึ้นระดับสูงสุด</p>
         </div>
         <div class="card">
@@ -1200,7 +1203,7 @@
           <h2>ข้อจำกัดที่ควรรู้</h2>
           <ul>
             <li><strong>ใช้กับน้อยหน่าเท่านั้น</strong> เราลองให้ดูภาพส้ม 34 ภาพ มี 22 ภาพที่ AI ยังตอบเหมือนเป็นน้อยหน่า</li>
-            <li><strong>ภาพที่เห็นผลชัดใช้ได้ดีกว่าภาพใบหรือทั้งต้น</strong> AI บอกผิดว่าไม่ใช่น้อยหน่า 2 จาก 57 ภาพที่เห็นผลชัด แต่ผิดถึง 39 จาก 191 ภาพใบหรือทั้งต้น</li>
+            <li><strong>ภาพที่เห็นผลชัดใช้ได้ดีกว่าภาพใบหรือทั้งต้น</strong> AI บอกผิดว่าไม่ใช่น้อยหน่า 2 จาก 57 ภาพที่เห็นผลชัด แต่ผิดถึง 39 จาก 191 ภาพใบหรือทั้งต้น (นับก่อนให้ Gemini ช่วยดู)</li>
             <li>เมื่อ AI ไม่แน่ใจ ระบบจะให้ Gemini ช่วยดูซ้ำ ส่วนนี้เรายังไม่ได้วัดว่าถูกบ่อยแค่ไหน</li>
             <li>ชื่อโรคของภาพที่ใช้สอนและทดสอบ ยังไม่ได้ให้ผู้เชี่ยวชาญตรวจซ้ำทุกภาพ</li>
             <li>ตัวเลขความแม่นมาจากโมเดลที่สอนด้วยวิธีเดียวกับในแอป ไม่ใช่ตัวในแอปโดยตรง จึงเป็นค่าประมาณ</li>
@@ -1231,7 +1234,9 @@
             <tr><td><strong>Fairly confident</strong></td><td>90–99%</td><td>about 7 in 10</td></tr>
             <tr><td><strong>Retake advised</strong></td><td>65–90%</td><td>less than half</td></tr>
             <tr><td><strong>AI is not sure</strong></td><td>under 65%</td><td>about 4 in 10</td></tr>
+            <tr><td><strong>Double-checked by Gemini</strong></td><td>under 65%, or the photo does not look like custard apple</td><td>not measured yet</td></tr>
           </table>
+          <p><strong>These rates only hold for custard apple photos.</strong> With another plant, the AI can say it is confident and still be wrong.</p>
           <p class="muted">Fruit spot and healthy fruit are wrong more often. At a score of 99% or less we always advise a retake, and fruit spot never gets the top level.</p>
         </div>
         <div class="card">
@@ -1249,7 +1254,7 @@
           <h2>Limits to know about</h2>
           <ul>
             <li><strong>Custard apple only.</strong> We showed it 34 photos of oranges, and it still answered 22 of them as if they were custard apple.</li>
-            <li><strong>Photos with the fruit clearly visible work better than leaves or whole trees.</strong> It wrongly said “not custard apple” for 2 of 57 clear fruit photos, but for 39 of 191 photos of leaves or whole trees.</li>
+            <li><strong>Photos with the fruit clearly visible work better than leaves or whole trees.</strong> It wrongly said “not custard apple” for 2 of 57 clear fruit photos, but for 39 of 191 photos of leaves or whole trees (counted before any Gemini re-check).</li>
             <li>When the AI is not sure, Gemini takes a second look. We have not measured how often that is right.</li>
             <li>An expert has not yet rechecked every disease label in the training and test photos.</li>
             <li>Accuracy figures come from models trained the same way as the one in this app, not from that exact model, so they are estimates.</li>
@@ -1338,9 +1343,9 @@
         fbSavedNo: "บันทึกแล้ว (ไม่ตรง) — ขอบคุณครับ",
         confLabel: "คะแนนที่ AI ให้ตัวเอง (ไม่ใช่โอกาสที่จะถูก):",
         levels: {
-          high: ["AI มั่นใจ", "ตอนทดสอบ คำตอบระดับนี้ถูกราว 9 ใน 10 ภาพ"],
-          mid: ["ค่อนข้างมั่นใจ", "ตอนทดสอบ คำตอบระดับนี้ถูกราว 7 ใน 10 ภาพ ลองเทียบกับอาการด้านล่าง"],
-          low: ["ควรถ่ายซ้ำ", "ตอนทดสอบ คำตอบระดับนี้ถูกไม่ถึงครึ่ง ถ่ายใหม่ให้ใกล้และชัดขึ้นก่อนตัดสินใจ"],
+          high: ["AI มั่นใจ", "ตอนทดสอบกับภาพน้อยหน่า คำตอบระดับนี้ถูกราว 9 ใน 10 ภาพ"],
+          mid: ["ค่อนข้างมั่นใจ", "ตอนทดสอบกับภาพน้อยหน่า คำตอบระดับนี้ถูกราว 7 ใน 10 ภาพ ลองเทียบกับอาการด้านล่าง"],
+          low: ["ควรถ่ายซ้ำ", "ตอนทดสอบกับภาพน้อยหน่า คำตอบระดับนี้ถูกไม่ถึงครึ่ง ถ่ายใหม่ให้ใกล้และชัดขึ้นก่อนตัดสินใจ"],
           unsure: ["AI ไม่แน่ใจ", ""],
           gemini: ["ตรวจซ้ำด้วย Gemini แล้ว", "AI ตัวแรกไม่มั่นใจ จึงให้ Gemini ช่วยดูอีกครั้ง เรายังไม่ได้วัดว่าถูกบ่อยแค่ไหน ลองเทียบกับอาการด้านล่าง"],
         },
@@ -1429,9 +1434,9 @@
         fbSavedNo: "Feedback saved (Inaccurate) — thank you!",
         confLabel: "The AI's own score (not the chance of being right):",
         levels: {
-          high: ["AI is confident", "In testing, answers at this level were right about 9 times in 10."],
-          mid: ["Fairly confident", "In testing, answers at this level were right about 7 times in 10. Compare with the symptoms below."],
-          low: ["Retake advised", "In testing, answers at this level were right less than half the time. Take a closer, sharper photo before deciding."],
+          high: ["AI is confident", "In testing with custard apple photos, answers at this level were right about 9 times in 10."],
+          mid: ["Fairly confident", "In testing with custard apple photos, answers at this level were right about 7 times in 10. Compare with the symptoms below."],
+          low: ["Retake advised", "In testing with custard apple photos, answers at this level were right less than half the time. Take a closer, sharper photo before deciding."],
           unsure: ["AI is not sure", ""],
           gemini: ["Double-checked by Gemini", "The first AI was not confident, so Gemini took a second look. We have not measured how often this is right. Compare with the symptoms below."],
         },

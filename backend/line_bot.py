@@ -122,10 +122,10 @@ PHOTO_WARNINGS = {
     "blurry": "ภาพเบลอเกินไป ผลอาจคลาดเคลื่อน ลองถือกล้องนิ่งๆ แตะโฟกัสที่แผล แล้วถ่ายใหม่นะครับ",
 }
 SIMILAR_FRUIT = {"Anthracnose", "Blank Canker", "Leaf spot on fruit"}
-SIMILAR_FRUIT_HINT = "แอนแทรคโนส แคงเคอร์ และจุดบนผล มีแผลคล้ายกันและ AI สับสนได้ ลองถ่ายแผลใกล้ๆ อีกภาพเพื่อเทียบผลนะครับ"
+SIMILAR_FRUIT_HINT = "แอนแทรคโนส แคงเคอร์ และจุดบนผล มีแผลคล้ายกันและ AI สับสนได้ ลองถ่ายอีกมุมให้เห็นทั้งผลและแผลชัดๆ เพื่อเทียบผลนะครับ"
 
 
-def build_diagnosis_flex(disease: dict[str, Any], status: str | None = None, note: str | None = None, heatmap_url: str | None = None) -> dict[str, Any]:
+def build_diagnosis_flex(disease: dict[str, Any], status: str | None = None, note: str | None = None, heatmap_urls: dict[str, str] | None = None) -> dict[str, Any]:
     """Elder-friendly disease Flex card. `status` says how sure the scan was; omit it when no photo was scanned."""
     risk_sticker = RISK_BADGES.get(disease.get("risk", "med")) or disease.get("risk_label", "เฝ้าระวัง")
     part_sticker = PART_LABELS.get(disease.get("part", "fruit"), "")
@@ -142,12 +142,15 @@ def build_diagnosis_flex(disease: dict[str, Any], status: str | None = None, not
     ])
     if status:
         body_contents.append({"type": "text", "text": status, "size": "sm", "color": "#5C665F", "wrap": True})
-    if heatmap_url:
+    if heatmap_urls and heatmap_urls.get("color"):
+        heatmap_url = heatmap_urls["color"]
         body_contents.extend([
-            {"type": "text", "text": "🔦 จุดที่ AI มอง", "weight": "bold", "size": "md", "color": "#1B4332", "margin": "md"},
+            {"type": "text", "text": "🌡️ จุดที่ AI มอง", "weight": "bold", "size": "md", "color": "#1B4332", "margin": "md"},
             {"type": "image", "url": heatmap_url, "size": "full", "aspectRatio": "1:1", "aspectMode": "fit", "action": {"type": "uri", "label": "ดูภาพใหญ่", "uri": heatmap_url}},
-            {"type": "text", "text": "ส่วนที่สว่างคือจุดที่มีผลต่อคำตอบของ AI มากที่สุด ไม่ใช่ตำแหน่งแผลที่ยืนยันแล้ว", "size": "xs", "color": "#5C665F", "wrap": True},
+            {"type": "text", "text": "สีแดงคือจุดที่มีผลต่อคำตอบของ AI มากที่สุด ไม่ใช่ตำแหน่งแผลที่ยืนยันแล้ว", "size": "xs", "color": "#5C665F", "wrap": True},
         ])
+        if heatmap_urls.get("dim"):
+            body_contents.append({"type": "text", "text": "🔦 ดูแบบไม่มีสีทับแผล", "size": "sm", "color": "#2D6A4F", "weight": "bold", "decoration": "underline", "action": {"type": "uri", "label": "ดูแบบไม่มีสีทับ", "uri": heatmap_urls["dim"]}})
     body_contents.extend([
         {
             "type": "box",

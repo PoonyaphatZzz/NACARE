@@ -240,7 +240,10 @@ MEALY = Path(__file__).resolve().parent.parent / "Dataset_Clean" / "Mealy Bug" /
 
 def test_predict_returns_heatmap():
     data = client.post("/api/predict", files={"file": ("m.jpg", MEALY.read_bytes(), "image/jpeg")}).json()
-    raw = base64.b64decode(data["heatmap"].removeprefix("data:image/jpeg;base64,"))
+    color, raw = (base64.b64decode(data[k].removeprefix("data:image/jpeg;base64,")) for k in ("heatmap", "heatmap_dim"))
+    with Image.open(io.BytesIO(color)) as heat, Image.open(MEALY) as photo:
+        r, _, b = (np.asarray(heat, dtype=float) - np.asarray(photo.convert("RGB").resize(heat.size), dtype=float)).transpose(2, 0, 1)
+        assert (r - b).max() > 60  # red laid over the photo is the default style
     with Image.open(io.BytesIO(raw)) as heat, Image.open(MEALY) as photo:
         assert heat.format == "JPEG" and max(heat.size) <= 640
         assert abs(heat.width / heat.height - photo.width / photo.height) < 0.02
@@ -253,7 +256,7 @@ def test_predict_returns_heatmap():
 def test_healthy_result_has_no_heatmap():
     healthy = BACKEND_DIR.parent / "web" / "healthy-fruit.jpg"
     data = client.post("/api/predict", files={"file": ("h.jpg", healthy.read_bytes(), "image/jpeg")}).json()
-    assert data["disease_id"] == "Healthy_Fruit" and data["heatmap"] is None
+    assert data["disease_id"] == "Healthy_Fruit" and data["heatmap"] is None and data["heatmap_dim"] is None
 
 
 @pytest.mark.parametrize("gemini_id, has_heatmap", [("Mealy Bug", True), ("Anthracnose", False)])
@@ -290,6 +293,8 @@ def test_line_image_reply_has_heatmap(monkeypatch, proto, has_heatmap):
     assert bool(images) is has_heatmap
     if has_heatmap:
         assert images[0]["url"].startswith("https://")
+        links = [c["action"]["uri"] for c in sent[0]["contents"]["body"]["contents"] if c["type"] == "text" and "action" in c]
+        assert len(links) == 1 and links[0] != images[0]["url"]
         res = client.get(images[0]["url"].removeprefix("https://testserver"))
         assert res.status_code == 200 and res.headers["content-type"] == "image/jpeg"
 
@@ -297,9 +302,9 @@ def test_line_image_reply_has_heatmap(monkeypatch, proto, has_heatmap):
 def test_line_heatmap_store_is_bounded(monkeypatch):
     monkeypatch.setattr(main, "LINE_HEATMAPS", {})
     first = main.store_line_heatmap(b"x")
-    for _ in range(100):
+    for _ in range(200):
         main.store_line_heatmap(b"y")
-    assert len(main.LINE_HEATMAPS) == 100
+    assert len(main.LINE_HEATMAPS) == 200
     assert client.get(f"/api/heatmap/{first}.jpg").status_code == 404
 
 
@@ -457,3 +462,67 @@ def test_line_photo_and_similar_disease_hints(monkeypatch, change, expected, une
 def test_every_sample_photo_is_served():
     for disease in main.DISEASES.values():
         assert client.get(disease["sample_img"]).status_code == 200, disease["id"]
+
+
+def _blank_photo(size, **save):
+    buf = io.BytesIO()
+    Image.new("RGB", size, (90, 140, 60)).save(buf, "JPEG", **save)
+    return buf.getvalue()
+
+
+def test_photos_are_shrunk_upright_and_lose_location():
+    exif = Image.Exif()
+    exif[0x0112] = 6  # taken with the phone turned
+    exif.get_ifd(0x8825)[1] = "N"  # GPS
+    raw = _blank_photo((4032, 3024), exif=exif)
+    photo = main.open_photo(raw)
+    assert max(photo.size) <= 1600 and photo.height > photo.width
+    with Image.open(io.BytesIO(main.photo_jpeg(raw, 768))) as sent:
+        assert max(sent.size) == 768 and not sent.getexif()
+
+
+def test_oversized_photos_get_a_clear_answer(monkeypatch):
+    monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", 1000)  # anything over twice this counts as a decompression bomb
+    assert client.post("/api/predict", files={"file": ("b.jpg", _blank_photo((300, 300)), "image/jpeg")}).status_code == 400
+    monkeypatch.setattr(main, "MAX_UPLOAD_BYTES", 10)
+    res = client.post("/api/predict", files={"file": ("b.jpg", _blank_photo((30, 30)), "image/jpeg")})
+    assert res.status_code == 413 and "15 MB" in res.json()["detail"]
+
+
+def test_feedback_rejects_unknown_disease():
+    assert client.post("/api/feedback", data={"predicted_id": "x", "is_correct": "true"}).status_code == 400
+
+
+def test_line_replies_even_when_something_breaks(monkeypatch):
+    monkeypatch.setattr(main, "predict_local", lambda *_: 1 / 0)
+    assert "ส่งรูปหรือข้อความเดิมมาใหม่" in _line_reply(monkeypatch, {"type": "image", "id": "1"})
+
+
+@pytest.mark.parametrize("question, expected", [
+    ("แล้วแอนแทรคโนสดูแลยังไง", "Anthracnose"), ("เพลี้ยแป้งป้องกันยังไง", "Mealy Bug"), ("ดิพโพลเดียคืออะไร", "Diplodia Rot"),
+    ("ใบจุดทำไงดี", "Leaf spot on Leaves"), ("how to stop MEALYBUG", "Mealy Bug"), ("ฝนตกพ่นได้ไหม", None),
+])
+def test_question_names_its_own_disease(question, expected):
+    assert main.mentioned_disease(question) == expected
+
+
+def test_named_disease_beats_the_last_scan():
+    assert "แอนแทรคโนส" in main.answer_farmer_question("แอนแทรคโนสป้องกันยังไง", "Mealy Bug")
+
+
+@pytest.mark.parametrize("question, poison", [
+    ("ลูกชายเผลอกินยาแมนโคเซบเข้าไปทำไงดี", True), ("ฉีดยาแล้วเวียนหัวคลื่นไส้ ตาพร่า", True), ("น้ำยากระเด็นเข้าตา", True),
+    ("Pesticide splashed into my eyes, what do I do?", True), ("my son swallowed it", True),
+    ("ใช้ยาอะไรดี", False), ("เพลี้ยดูดกินน้ำเลี้ยงไหม", False), ("ยาแมนโคเซบใช้ยังไง", False), ("พ่นแล้วกินผลได้เมื่อไร", False), ("spray on my fruit?", False),
+])
+def test_poisoning_gets_the_emergency_numbers(question, poison):
+    answer = main.answer_farmer_question(question, "Anthracnose", "en" if question.isascii() else "th")
+    assert ("1669" in answer and "1367" in answer) is poison
+
+
+@pytest.mark.parametrize("text, dose", [
+    ("ใส่ยี่สิบซีซีต่อถัง", True), ("ผสม 1:500", True), ("1 ต่อ 1000", True), ("200 ppm", True), ("เว้นสิบวันก่อนเก็บ", True),
+    ("แมนโคเซบ 80% WP", False), ("ไม่ถูก 100% เสมอไป", False), ("โทร 1669", False),
+])
+def test_dose_filter_reads_words_and_ratios(text, dose):
+    assert bool(main.DOSE_RE.search(text)) is dose

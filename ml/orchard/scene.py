@@ -36,9 +36,10 @@ args = ap.parse_args(sys.argv[sys.argv.index("--") + 1:])
 args.out.mkdir(parents=True, exist_ok=True); L = args.light
 
 
-def foliage(name, far=False, thin=True):
-    """หญ้า วัชพืช และใบไม้ฉากหลัง: สีต่อใบคูณสีต่อกอ; thin = แสงลอดได้"""
-    n = Nodes(name); col = n.mix(1.0, n.color(), n.color("shade", "INSTANCER"), "MULTIPLY"); s = n.new("ShaderNodeBsdfPrincipled", {"Base Color": col, "Roughness": 0.55 if thin else 0.92, "Specular IOR Level": 0.3 if thin else 0.12})
+def foliage(name, far=False, thin=True, lumpy=False):
+    """หญ้า วัชพืช และใบไม้ฉากหลัง: สีต่อใบคูณสีต่อกอ; thin = แสงลอดได้, lumpy = เติมลายช่อใบบนพุ่มผิวเดียวของรุ่นเบา"""
+    n = Nodes(name); col = n.mix(1.0, n.color(), n.color("shade", "INSTANCER"), "MULTIPLY"); tufts = n.noise(2.6, 5.0) if lumpy else None; col = n.mix(1.0, col, n.ramp(tufts, 0.36, 0.64, 0.35, 1.75), "MULTIPLY") if lumpy else col
+    s = n.new("ShaderNodeBsdfPrincipled", {"Base Color": col, "Roughness": 0.55 if thin else 0.92, "Specular IOR Level": 0.3 if thin else 0.12, **({"Normal": n.bump(tufts, 1.0, 0.6)} if lumpy else {})})
     if thin:
         s = n.new("ShaderNodeAddShader", {0: s.outputs[0], 1: n.new("ShaderNodeBsdfTranslucent", {"Color": n.mix(1.0, col, (1.25, 1.2, 0.5, 1), "MULTIPLY")}).outputs[0]})
     return n.done(n.haze(s) if far else s)
@@ -103,9 +104,9 @@ def floor(field, leaf):
 
 def around(field):
     home = group("ต้นไม้และเขารอบสวน"); leaf, bark = foliage("ใบไม้ฉากหลัง", True), foliage("เปลือกไม้ฉากหลัง", True, False)
-    for name, s, big, small, palm in zip(("แนวต้นไม้รอบแปลง", "ต้นไม้ไกล"), O.surround(field, L), (1700, 64) if L else (15000, 2600), (600, 36) if L else (5500, 900), (14, 6) if L else (60, 26)):
-        shapes = [O.big_tree(k, "dome" if k < 4 else "tall" if k < 7 else "bush", big if k < 7 else small, big > 99) for k in range(10)] + [O.fronds(k, k > 11, palm if k < 12 else max(palm // 2, 6)) for k in range(10, 14)]
-        strew(name, s, [both("ต้นไม้", a, b, leaf, bark) for a, b in shapes], home)
+    for name, s, big, small, palm in zip(("แนวต้นไม้รอบแปลง", "ต้นไม้ไกล"), O.surround(field, L), (1700, 0) if L else (15000, 2600), (600, 0) if L else (5500, 900), (14, 6) if L else (60, 26)):
+        shapes = [O.big_tree(k, "dome" if k < 4 else "tall" if k < 7 else "bush", big if k < 7 else small) for k in range(10)] + [O.fronds(k, k > 11, palm if k < 12 else max(palm // 2, 6)) for k in range(10, 14)]
+        strew(name, s, [both("ต้นไม้", a, b, leaf if big else foliage("พุ่มไม้ไกล", True, False, True), bark) for a, b in shapes], home)
     strew("พืชไร่", O.crops(field, L), [make_mesh("พืชไร่", m, leaf) for m in [O.cassava(k, *((16, 1) if L else (60, 5))) for k in range(3)] + [O.cane(k, *((16, 0.09, 3) if L else (48, 0.045, 5))) for k in range(3)]], home)
 
 
@@ -126,7 +127,7 @@ def birds(field, n=7, frames=250, still=60):
 def viewpoints(field):
     """มุมกล้องคิดจากขนาดสวน: โดรนเฉียงตามแนวแถว เดินในแถว โดรนรอบแรกมองดิ่ง โดรนรอบสองใกล้ต้น และพื้นใต้ต้น"""
     hx, hy = field.half; z = lambda x, y: float(field.ground(np.array([x]), np.array([y]))["z"][0]); at = lambda x, y, up: (x, y, z(x, y) + up); lane = 0.0 if field.rows % 2 == 0 else field.gap[1] / 2; far = max(hx, hy)
-    row = field.rows - 1; mine = np.flatnonzero(field.r == row) if (field.r == row).any() else np.arange(len(field.xy)); t = mine[len(mine) // 3]; tx, ty = field.xy[t]; tz = field.z[t]; high = max((hx + 3.0) / np.tan(np.radians(27.2)), (hy + 3.0) / np.tan(np.radians(16.1)))
+    row = field.rows - 1; mine = np.flatnonzero(field.r == row) if (field.r == row).any() else np.arange(len(field.xy)); t = mine[len(mine) // 3]; tx, ty = field.xy[t]; tz = field.z[t]; high = max((hx + 3.0) / np.tan(np.radians(27.2)), (hy + 5.0) / np.tan(np.radians(16.1)))
     under = mine[min(len(mine) - 1, len(mine) // 3 + 1)]; ux, uy = field.xy[under]; eye = np.array(at(-hx - 0.85 * far - 7, -0.25 * hy - 0.2 * far, 7 + 0.5 * far))
     return {"1_drone": (eye, eye + [0.943, 0.253, -0.216], 26), "2_walk": (at(-hx - 2.6, lane - 0.3, 1.6), at(hx, lane, 1.35), 24), "3_top": ((0, -0.01, high + float(field.z.mean())), (0, 0, 0), 35),
             "4_low": ((tx - 2.3, ty - 3.1, tz + 2.7), (tx, ty, tz + 1.05), 30, 5.6), "5_ground": ((ux + 0.9, uy - 1.75, z(ux + 0.9, uy - 1.75) + 0.5), (ux - 0.1, uy + 0.2, field.z[under] + 0.12), 30, 7.1)}
@@ -146,5 +147,6 @@ if not args.blend_only:
     for name in args.views:
         scene.camera = shots[name]; shoot(args.out, name, args.size, args.samples)
 if L:
-    scene.eevee.taa_samples = 8; scene.eevee.shadow_pool_size = "1024"; save(args.out / "orchard.blend", args.size, shots["1_drone"])
+    e = scene.eevee; e.taa_samples = 8; e.shadow_pool_size = "1024"; e.use_raytracing = True; e.ray_tracing_options.trace_max_roughness = 0  # เงาในพุ่มแบบเร็ว ไม่มีแล้วใบซีด
+    save(args.out / "orchard.blend", args.size, shots["1_drone"])
 print("[เสร็จ]", flush=True)

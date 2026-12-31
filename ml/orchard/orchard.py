@@ -238,21 +238,25 @@ def shed(field):
 
 
 # ---------- ต้นไม้รอบสวน เขา และนก
-def big_tree(seed, shape, cards, limbs=True):
-    """ต้นไม้ฉากหลัง: พุ่มใบเป็นก้อนซ้อนกัน ใบเป็นแผ่นสี่เหลี่ยมข้าวหลามตัด; shape: dome พุ่มกว้าง / tall สูงชะลูด / bush ไม้พุ่ม"""
+def big_tree(seed, shape, cards):
+    """ต้นไม้ฉากหลัง: พุ่มใบเป็นก้อนซ้อนกัน ใบเป็นแผ่นสี่เหลี่ยมข้าวหลามตัด; shape: dome พุ่มกว้าง / tall สูงชะลูด / bush ไม้พุ่ม; cards = 0 คือพุ่มผิวเดียวปูดตามก้อนใบ สำหรับต้นไกลในรุ่นเบา"""
     rng = np.random.default_rng(seed); R, top, low = {"dome": (3.7, 7.6, 2.0), "tall": (2.0, 11.5, 3.2), "bush": (1.3, 2.3, 0.1)}[shape]; R, top = R * rng.uniform(0.85, 1.15), top * rng.uniform(0.85, 1.15); half = np.array([R, R, (top - low) / 2]); mid = np.array([0, 0, (top + low) / 2])
     n = int(rng.integers(12, 18)); zn = np.linspace(-0.82, 0.8, n) + rng.normal(0, 0.06, n); w = rng.uniform(0, 2 * np.pi, n); far = np.sqrt(np.clip(1 - zn ** 2, 0.05, 1)) * rng.uniform(0.2, 0.72, n); cen = mid + half * np.c_[far * np.cos(w), far * np.sin(w), zn]; rad = R * rng.uniform(0.3, 0.5, n) * (1 - 0.3 * np.abs(zn))
-    q = n * 14; i = np.arange(q) % n; d = unit(rng.normal(0, 1, (q, 3)) + UP * 0.3); sub = cen[i] + d * (rad[i] * rng.uniform(0.6, 1.0, q))[:, None]; size = rad[i] * rng.uniform(0.24, 0.5, q); hue = (rng.uniform(0.75, 1.25, (n, 1))[i] * rng.uniform(0.8, 1.2, (q, 1))) * (1 + rng.normal(0, 0.06, (q, 3)))  # ช่อใบเล็กเกาะรอบก้อนใหญ่ ขอบพุ่มจึงหยักไม่กลม
-    k = rng.choice(q, cards * 3, p=size ** 2 / (size ** 2).sum()); e = unit(rng.normal(0, 1, (len(k), 3))); p = sub[k] + e * [1, 1, 0.7] * (size[k] * rng.uniform(0.3, 1.1, len(k)))[:, None]; inside = (np.linalg.norm(p[:, None] - cen, axis=2) / rad).min(1); ok = np.flatnonzero((inside > 0.62) & (p[:, 2] > low * 0.7))[:cards]; k, e, p = k[ok], e[ok], p[ok]; m = len(p)
-    nor = unit(0.5 * d[k] + 0.5 * e + 0.45 * UP + rng.normal(0, 0.45, (m, 3))); f = unit(np.cross(nor, rng.normal(0, 1, (m, 3)))); f = unit(f - UP * 0.35); s = np.cross(f, nor); L = ((4 * np.pi * R * half[2] * 2.6 / m) ** 0.5 * rng.uniform(0.7, 1.3, m) * (1.0 if shape != "bush" else 0.8))[:, None]
-    v = np.stack([p - f * L / 2, p + s * L * 0.3 - nor * L * 0.06, p + f * L / 2 - nor * L * 0.12, p - s * L * 0.3 - nor * L * 0.06], 1).reshape(-1, 3); col = np.array([0.046, 0.085, 0.02]) * hue[k] * rng.uniform(0.7, 1.35, (m, 1)) * (1.35 if shape == "bush" else 1.0)
-    trunk = [] if shape == "bush" else [(*tree.grow(rng, [0, 0, -0.3], UP + rng.normal(0, 0.05, 3), mid[2], 0.045 * R + 0.06, 0.03 * R + 0.03, wobble=0.03, step=0.5), 4)]
-    for c, w in zip(cen, rad) if trunk and limbs else ():
+    if cards:
+        q = n * 14; i = np.arange(q) % n; d = unit(rng.normal(0, 1, (q, 3)) + UP * 0.3); sub = cen[i] + d * (rad[i] * rng.uniform(0.6, 1.0, q))[:, None]; size = rad[i] * rng.uniform(0.24, 0.5, q); hue = (rng.uniform(0.75, 1.25, (n, 1))[i] * rng.uniform(0.8, 1.2, (q, 1))) * (1 + rng.normal(0, 0.06, (q, 3)))  # ช่อใบเล็กเกาะรอบก้อนใหญ่ ขอบพุ่มจึงหยักไม่กลม
+        k = rng.choice(q, cards * 3, p=size ** 2 / (size ** 2).sum()); e = unit(rng.normal(0, 1, (len(k), 3))); p = sub[k] + e * [1, 1, 0.7] * (size[k] * rng.uniform(0.3, 1.1, len(k)))[:, None]; inside = (np.linalg.norm(p[:, None] - cen, axis=2) / rad).min(1); ok = np.flatnonzero((inside > 0.62) & (p[:, 2] > low * 0.7))[:cards]; k, e, p = k[ok], e[ok], p[ok]; m = len(p)
+        nor = unit(0.5 * d[k] + 0.5 * e + 0.45 * UP + rng.normal(0, 0.45, (m, 3))); f = unit(np.cross(nor, rng.normal(0, 1, (m, 3)))); f = unit(f - UP * 0.35); s = np.cross(f, nor); L = ((4 * np.pi * R * half[2] * 2.6 / m) ** 0.5 * rng.uniform(0.7, 1.3, m) * (1.0 if shape != "bush" else 0.8))[:, None]
+        v = np.stack([p - f * L / 2, p + s * L * 0.3 - nor * L * 0.06, p + f * L / 2 - nor * L * 0.12, p - s * L * 0.3 - nor * L * 0.06], 1).reshape(-1, 3); col = np.array([0.046, 0.085, 0.02]) * hue[k] * rng.uniform(0.7, 1.35, (m, 1)) * (1.35 if shape == "bush" else 1.0)
+        leaf = {"v": v, "f": np.arange(m * 4).reshape(-1, 4), "c": np.c_[np.repeat(col, 4, 0), np.ones(m * 4)]}
+    else:
+        d, f = tree.cube_sphere(5); o = cen - mid; b = d @ o.T; hit = b + np.sqrt(np.maximum(b ** 2 - (o ** 2).sum(1) + (1.15 * rad) ** 2, 0)) * (b ** 2 - (o ** 2).sum(1) + (1.15 * rad) ** 2 > 0); full = 1 / np.sqrt(((d / half) ** 2).sum(1)); t = np.maximum(hit.max(1), 0.62 * full)
+        col = np.array([0.046, 0.085, 0.02]) * rng.uniform(0.75, 1.25, n)[hit.argmax(1), None] * (0.45 + 0.75 * ramp(t / full, 0.62, 1.05) * (0.55 + 0.45 * ramp(d[:, 2], -0.7, 0.4)))[:, None] * (1.35 if shape == "bush" else 1.0); leaf = {"v": mid + d * t[:, None], "f": f, "c": np.c_[col, np.ones(len(d))]}
+    trunk = [] if shape == "bush" else [(*tree.grow(rng, [0, 0, -0.3], UP + rng.normal(0, 0.05, 3), mid[2], 0.045 * R + 0.06, 0.03 * R + 0.03, wobble=0.03, step=0.5 if cards else 1.6), 4)]
+    for c, w in zip(cen, rad) if trunk and cards else ():
         a = trunk[0][0][rng.integers(len(trunk[0][0]) // 2, len(trunk[0][0]))]; t = np.linspace(0, 1, 6)[:, None]; trunk.append((a * (1 - t) + c * t + UP * (0.25 * np.linalg.norm(c - a) * np.sin(np.pi * t) * 0.4), np.linspace(0.02 * R + 0.02, 0.012, 6), 4))
-    leaf = {"v": v, "f": np.arange(m * 4).reshape(-1, 4), "c": np.c_[np.repeat(col, 4, 0), np.ones(m * 4)]}
     if not trunk:
         return leaf, None
-    bark = tree.tubes(trunk, rng, 6 if limbs else 5); bark["c"][:, :3] = np.array([0.15, 0.115, 0.085]) * rng.uniform(0.7, 1.2); return leaf, bark
+    bark = tree.tubes(trunk, rng, 6 if cards else 5); bark["c"][:, :3] = np.array([0.15, 0.115, 0.085]) * rng.uniform(0.7, 1.2); return leaf, bark
 
 
 def fronds(seed, banana, pairs):
@@ -337,7 +341,7 @@ def surround(field, light=False):
         r, w = np.sqrt(rng.uniform(lo ** 2, hi ** 2, n)), rng.uniform(0, 2 * np.pi, n); xy = np.c_[r * np.cos(w), r * np.sin(w)]; g = field.ground(*xy.T); put(xy[rng.random(n) < chance(g, xy)], *how)
     clump = lambda xy: ramp(fbm(xy[:, 0] / 60, xy[:, 1] / 60, 77, 3), -0.25, 0.4); hedge = lambda xy: ramp(-cell(*to_plot(*xy.T))[1], -4.5, -1); m = 0.12 if light else 1.0
     zone(int(90000 * m), 45, 800, lambda g, xy: (g["zone"] > 0.9) * (1 - g["wood"]) * (0.006 + 0.8 * hedge(xy) * clump(xy)), [0, 1, 2, 3, 4, 5, 7, 8, 9, 8, 10], 0.5, 1.1)
-    zone(int(52000 * m), 420, 1150, lambda g, xy: 0.95 * g["wood"], [0, 1, 2, 3], *((1.7, 3.2) if light else (0.9, 1.6))); zone(int(40000 * m), 1150, 2200, lambda g, xy: 0.85 * g["wood"], [0, 1, 2, 3], *((2.0, 3.8) if light else (1.1, 2.0)))
+    zone(int(52000 * m * (0.75 if light else 1)), 420, 1150, lambda g, xy: 0.95 * g["wood"], [0, 1, 2, 3], *((1.7, 3.2) if light else (0.9, 1.6))); zone(int(40000 * m * (0.75 if light else 1)), 1150, 2200, lambda g, xy: 0.85 * g["wood"], [0, 1, 2, 3], *((2.0, 3.8) if light else (1.1, 2.0)))
     put(rows(field, 5, (7.2, 7.2), 34, 200 if light else 420, rng, 0.35), [0, 1, 2, 3], 0.42, 0.62); return near, standing(field, rng, P, K, S)
 
 
@@ -371,7 +375,7 @@ if __name__ == "__main__":
         q = Field(**kw); d = np.hypot(*(q.xy[:, None] - q.xy[None]).transpose(2, 0, 1)) + 99 * np.eye(len(q.xy)); assert len(q.xy) == n and d.min() > 0.55 * q.gap.min(), (kw, d.min())
         assert len(set(zip(q.r, q.c))) == n; ex = np.array([[0.075, 0], [-0.075, 0], [0, 0.075], [0, -0.075]]); low = q.ground(*(q.xy[:, None] + ex).reshape(-1, 2).T)["z"].reshape(-1, 4).min(1); assert (q.z - low < 0.05).all()  # โคนต้นฝังดิน 6 ซม. จึงไม่ลอยแม้อยู่บนเนิน
     g = F.ground(*np.meshgrid(np.linspace(-14, 14, 300), np.linspace(-10, 10, 200))); assert 2.4 < np.ptp(g["z"]) < 4.0 and 0 <= g["cover"].min() and g["cover"].max() <= 1 and g["cover"][g["bare"] > 0.7].mean() < 0.35 < g["cover"][g["bare"] < 0.05].mean()
-    for m in (*land(F, 0.4), tuft(1, 40, 0.05, 0.06, 0.003, 0.3), tuft(2, 40, 0.1, 0.15, 0.003, 1, lie=1), weed(1), weed(2), litter(1), clod(1), stick(1), cassava(1), cassava(2, 14, 1), cane(1), shed(F), *big_tree(1, "dome", 3000), *big_tree(2, "tall", 3000), big_tree(3, "bush", 900)[0], *fronds(1, True, 12), *fronds(2, False, 20), egret(0.6), egret(-0.4), *pipes(F)):
+    for m in (*land(F, 0.4), tuft(1, 40, 0.05, 0.06, 0.003, 0.3), tuft(2, 40, 0.1, 0.15, 0.003, 1, lie=1), weed(1), weed(2), litter(1), clod(1), stick(1), cassava(1), cassava(2, 14, 1), cane(1), shed(F), *big_tree(1, "dome", 3000), *big_tree(2, "tall", 3000), big_tree(3, "bush", 900)[0], *big_tree(1, "dome", 0), big_tree(7, "bush", 0)[0], *fronds(1, True, 12), *fronds(2, False, 20), egret(0.6), egret(-0.4), *pipes(F)):
         assert np.isfinite(m["v"]).all() and m["f"].min() == 0 and m["f"].max() == len(m["v"]) - 1 and len(m["c"]) == len(m["v"]) and (m["c"] >= 0).all()
     a, b = np.random.default_rng(0).uniform(-300, 300, (2, 500)); assert np.abs(np.array(to_plot(*from_plot(a, b))) - [a, b]).max() < 1e-4
     near, far = surround(F, True)

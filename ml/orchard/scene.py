@@ -2,7 +2,7 @@
 python ml/orchard/leaf.py SKIN และ python ml/orchard/sky.py SKIN ก่อน แล้ว
 blender -b --factory-startup --python-exit-code 1 -P ml/orchard/scene.py -- --skin SKIN --out OUT
 ปรับสวนได้: --rows 6 --cols 8 --gap 4 4 (ระหว่างต้น ระหว่างแถว) --pattern grid|stagger|scatter --jitter --missing --relief --seed
---clip survey rise walk chase = ภาพที่โดรนถ่ายรอบ 1 และเฟรมของคลิป (ทำต่อจากเฟรมที่มีอยู่แล้วได้), --frames 10 22 = แค่บางเฟรม
+--clip survey rise walk chase = ภาพที่โดรนถ่ายรอบ 1 และเฟรมของคลิป (ทำต่อจากเฟรมที่มีอยู่แล้วได้), --frames 10 22 = แค่บางเฟรม --frames 0 200 65 = ทุก 65 เฟรม
 --light = รุ่นเบาสำหรับเปิดหมุนดู, --blend-only = ประกอบไฟล์อย่างเดียว ไม่เรนเดอร์"""
 import argparse
 import json
@@ -33,7 +33,7 @@ ap.add_argument("--relief", type=float, default=3.0)
 ap.add_argument("--seed", type=int, default=1)
 ap.add_argument("--views", nargs="*", default=["1_drone", "2_walk", "3_top", "4_low", "5_ground"])
 ap.add_argument("--clip", nargs="*", default=[], choices=("survey", "rise", "walk", "chase"))
-ap.add_argument("--frames", type=int, nargs=2, default=[0, 10 ** 6])
+ap.add_argument("--frames", type=int, nargs="+", default=[0, None])
 ap.add_argument("--clip-samples", type=int, default=64)
 ap.add_argument("--noise", type=float, default=0.02)
 ap.add_argument("--samples", type=int, default=256)
@@ -143,14 +143,14 @@ def viewpoints(field):
 
 def frames(folder, size, cams):
     """เรนเดอร์ภาพชุดด้วยความสว่างเดียวกันทั้งชุด ภาพจึงไม่กะพริบ; cams = [(เลขเฟรม, คำสั่งจัดฉากก่อนถ่าย)]"""
-    out = args.out / folder; out.mkdir(exist_ok=True); cams[len(cams) // 2][1](); meter(out, size); todo = [(k, ready) for k, ready in cams[args.frames[0]:args.frames[1]] if not (out / f"{k:03d}.png").exists()]; t = time.time()
+    out = args.out / folder; out.mkdir(exist_ok=True); cams[len(cams) // 2][1](); meter(out, size); todo = [(k, ready) for k, ready in cams[slice(*args.frames)] if not (out / f"{k:03d}.png").exists()]; t = time.time()
     for n, (k, ready) in enumerate(todo):
         ready(); sec = render(out / "_now.png", size, args.clip_samples); (out / "_now.png").rename(out / f"{k:03d}.png")  # เปลี่ยนชื่อเมื่อเขียนเสร็จ เฟรมที่ค้างครึ่งทางจึงไม่ถูกนับว่าเสร็จ
         print(f"[{folder}] {k:03d} {sec:.1f} วินาที เหลืออีก {(time.time() - t) / (n + 1) * (len(todo) - n - 1) / 60:.0f} นาที", flush=True)
 
 
 def clip(field, kinds):
-    cam = scene.camera = camera("กล้องคลิป", (0, 0, 9), (0, 0, 0), 24); c = scene.cycles; c.adaptive_threshold = args.noise; c.denoising_use_gpu = True; solid, spin = drone.body(); blur = Nodes("ใบพัดหมุน"); look = blur.done(blur.new("ShaderNodeMixShader", {0: 0.3, 1: blur.new("ShaderNodeBsdfTransparent").outputs[0], 2: blur.new("ShaderNodeBsdfPrincipled", {"Base Color": blur.color(), "Roughness": 0.5}).outputs[0]})); craft = [add(name, make_mesh(name, m, mat)) for name, m, mat in (("โดรน", solid, painted()), ("ใบพัด", spin, look))]
+    cam = scene.camera = camera("กล้องคลิป", (0, 0, 9), (0, 0, 0), 24); c = scene.cycles; c.adaptive_threshold = args.noise; c.denoising_use_gpu = True; solid, spin = drone.body(); blur = Nodes("ใบพัดหมุน"); look = blur.done(blur.new("ShaderNodeMixShader", {0: 0.5, 1: blur.new("ShaderNodeBsdfTransparent").outputs[0], 2: blur.new("ShaderNodeBsdfPrincipled", {"Base Color": blur.color(), "Roughness": 0.5}).outputs[0]})); craft = [add(name, make_mesh(name, m, mat)) for name, m, mat in (("โดรน", solid, painted()), ("ใบพัด", spin, look))]
 
     def aim(eye, way, lens, frame=60, at=None):
         scene.frame_set(frame); cam.location = eye; cam.rotation_euler = (0, 0, 0) if way is None else (Vector(way) - Vector(eye)).to_track_quat("-Z", "Y").to_euler(); cam.data.lens = lens

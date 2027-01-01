@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="th">
+<meta charset="utf-8">
+<title>ใบลงสวนน้อยหน่า</title>
+<!-- สร้าง PDF: เปิดไฟล์นี้ใน Chrome แล้วพิมพ์เป็น PDF ขนาด A4 -->
+<style>
+@page{size:A4;margin:0}
+*{box-sizing:border-box}
+body{margin:0;font:400 14.5px/1.5 "Sukhumvit Set","IBM Plex Sans Thai","Thonburi",sans-serif;color:#1b241e;-webkit-print-color-adjust:exact}
+section{width:210mm;height:297mm;padding:13mm 14mm 14mm;break-after:page;position:relative;overflow:hidden;display:flex;flex-direction:column}
+section:last-child{break-after:auto}
+h1{font-size:25px;line-height:1.3;margin:0 0 2px} h2{font-size:17.5px;margin:15px 0 5px}
+.sub{margin:0 0 6px;color:#4d5850}
+ul{list-style:none;margin:0;padding:0} li{display:flex;gap:10px;padding:4.5px 0} li::before{content:"";flex:none;width:19px;height:19px;border:1.6px solid #1b4332;border-radius:4px;margin-top:2px}
+.key{background:#e8f3ec;border-radius:10px;padding:10px 14px;margin:10px 0 0}
+table{width:100%;border-collapse:collapse} th,td{border:1px solid #8b948d;padding:5px 8px;text-align:left;vertical-align:top} th{background:#f3ede2;font-weight:600;font-size:13px;line-height:1.35}
+.line{display:flex;gap:14px;margin:6px 0} .line span{flex:1;border-bottom:1.3px solid #8b948d;padding:10px 0 4px;color:#4d5850;font-size:13.5px}
+.foot{position:absolute;bottom:6mm;right:14mm;font-size:12px;color:#4d5850}
+.tree{border:1.4px solid #6f7a72;border-radius:10px;padding:8px 12px;margin-top:8px;flex:1;display:flex;flex-direction:column}
+.tree .a{display:grid;grid-template-columns:.7fr 1fr 1.25fr 1.25fr;gap:12px}
+.w{border-bottom:1.3px solid #8b948d;height:44px;font-size:12.5px;color:#4d5850;line-height:1.2}
+.pick{margin-top:8px;font-size:14px;line-height:2.35} .pick b{display:inline-block;min-width:78px;font-weight:600} .pick i{font-style:normal;border:1.2px solid #8b948d;border-radius:20px;padding:2px 10px;margin-right:5px;white-space:nowrap}
+.q{flex:1;border-bottom:1.3px solid #c9cfca;padding-top:9px;font-weight:600} .q small{display:block;font-weight:400;color:#4d5850;font-size:13px}
+.grid{flex:1;margin-top:8px;border:1.4px solid #6f7a72;background-image:linear-gradient(#d5dad6 1px,transparent 1px),linear-gradient(90deg,#d5dad6 1px,transparent 1px);background-size:8mm 8mm}
+.tall td{height:38px}
+</style>
+<body></body>
+<script>
+const li = (a) => `<ul>${a.map((x) => `<li><span>${x}</span></li>`).join("")}</ul>`;
+const rows = (n, c) => Array(n).fill(`<tr>${"<td></td>".repeat(c)}</tr>`).join("");
+const table = (head, n, first = []) => `<table class="tall"><tr>${head.map(([h, w]) => `<th style="width:${w}%">${h}</th>`).join("")}</tr>${first.map((f) => `<tr><td>${f}</td>${"<td></td>".repeat(head.length - 1)}</tr>`).join("")}${rows(n, head.length)}</table>`;
+const tree = `<div class="tree"><div class="a"><div class="w">ต้นที่</div><div class="w">แถว/ตำแหน่ง</div><div class="w">กล้องใหญ่ เลขไฟล์ จาก ถึง</div><div class="w">มือถือ เลขไฟล์ หรือเวลา</div></div>
+<div class="pick"><b>ถ่ายส่วน</b><i>ทั้งต้น</i><i>ใบ</i><i>ผล</i><i>กิ่ง</i><br><b>สงสัยว่า</b><i>ปกติ</i><i>ใบจุด</i><i>แอนแทรคโนส</i><i>แคงเคอร์</i><i>จุดบนผล</i><br><b></b><i>ผลเน่าดิพโพลเดีย</i><i>เพลี้ยแป้ง</i><i>อื่นๆ</i><i>ไม่รู้</i></div>
+<div class="a" style="grid-template-columns:2fr 1fr;margin-top:auto"><div class="w">อาการที่เห็น</div><div class="w">ใครยืนยัน (หน้าที่ เช่น เจ้าของสวน)</div></div></div>`;
+const pages = [
+`<h1>ใบลงสวนน้อยหน่า</h1><p class="sub">เขียนด้วยปากกาบน iPad ได้เลย ถ้าหน้าจดต้นไม่พอ ให้ทำสำเนาหน้า 3 เพิ่มในแอปจดโน้ต</p>
+<div class="line"><span>วันที่</span><span>รหัสสวน (ไม่เขียนชื่อเจ้าของ)</span><span>เวลาเริ่ม</span></div>
+<h2>คืนก่อนไป</h2>${li(["ชาร์จ iPad มือถือ และแบตกล้องทุกก้อน เตรียมการ์ดความจำที่ว่าง","<b>ตั้งนาฬิกากล้องใหญ่ให้ตรงกับมือถือ</b> จะได้จับคู่รูปทีหลังได้","ตั้งกล้องใหญ่ให้เก็บเป็น JPG คุณภาพสูงสุด (จะเก็บ RAW ด้วยก็ได้)","ลองส่งรูปเข้าเว็บและ LINE คนละ 1 รูปว่าใช้ได้","ตลับเมตร ผ้าเช็ดเลนส์ น้ำ หมวก แบตสำรอง"])}
+<h2>ถึงสวนแล้ว ก่อนถ่าย</h2>${li(["ขออนุญาตเจ้าของสวนถ่ายรูป และบอกว่าจะใช้ในโครงงานและอาจเผยแพร่","ถามว่าเพิ่งพ่นยาหรือไม่ ถ้าเพิ่งพ่น ไม่เข้าแปลงจนครบเวลาตามฉลาก","ไม่ถ่ายหน้าคน ป้ายชื่อ ทะเบียนรถ หรือบ้านเลขที่","ล้างมือหรือเปลี่ยนถุงมือก่อนไปต้นถัดไป ถ้าจับส่วนที่เป็นโรค"])}
+<h2>ถ้าเวลาน้อย ทำตามลำดับนี้</h2>${li(["รูปพร้อมเลขต้นและชื่อโรคที่มีคนยืนยัน (หน้า 2 ถึง 8)","ลองใช้แอปในสวนจริง (หน้า 9)","คุยกับเจ้าของสวน (หน้า 10)","วัดสวนและลอง GPS (หน้า 11)"])}
+<div class="key"><b>ใช้กล้องสองตัวทุกต้น:</b> กล้องใหญ่ให้รูปสวยชัด แต่คนใช้แอปจะถ่ายด้วยมือถือ ต้องมีรูปจากมือถือด้วยจึงจะวัดได้ว่า AI ใช้จริงได้แค่ไหน</div>`,
+`<h1>วิธีถ่ายแต่ละต้น</h1><p class="sub">หลายต้นสำคัญกว่าหลายรูป ถ่ายต้นละไม่กี่รูปแล้วไปต้นถัดไป</p>
+<h2>ทำตามนี้ทุกต้น</h2>${li(["เขียนเลขต้นตัวใหญ่ๆ บน iPad แล้ว <b>ถ่ายหน้าจอ iPad ก่อน</b> ทั้งกล้องใหญ่และมือถือ เป็นตัวคั่นระหว่างต้น","ถ่ายทั้งต้น 1 รูป","ถ่ายใบหรือผลที่มีอาการ <b>กล้องใหญ่ 3 รูป มือถือ 3 รูป</b> คือ ใกล้ กลาง ไกล","ดูรูปทันที ถ้าเบลอหรือมืด ถ่ายใหม่","จดเลขไฟล์แรกและสุดท้ายของรูปใบหรือผล (ไม่นับรูปหน้าจอ iPad กับรูปทั้งต้น) แล้วถามเจ้าของสวนว่าคิดว่าเป็นอะไร"])}
+<h2>กล้องใหญ่</h2>${li(["โฟกัสที่แผล ไม่ใช่ใบข้างๆ","ความเร็วชัตเตอร์ 1/250 ขึ้นไป เพราะใบไม้ไหวตามลม","รูรับแสงราว f/5.6 ถึง f/8 ถ้าแสงพอ ให้ทั้งใบชัด","ไม่ใช้แฟลช ไม่ใช้ฟิลเตอร์ ไม่ถ่ายย้อนแสง"])}
+<h2>มือถือ</h2>${li(["แตะโฟกัสที่แผล ปิดโหมดแต่งภาพและโหมดบุคคล","ห้ามส่งรูปหากันทาง LINE แบบรูปธรรมดา เพราะรูปถูกย่อ ให้ใช้ไฟล์ต้นฉบับ"])}
+<h2>นับว่าได้กี่ต้นแล้ว</h2>
+${table([["สิ่งที่อยากได้",40],["ขีดนับจำนวนต้น",42],["คนยืนยันแล้วกี่ต้น",18]],0,["ใบปกติ","ผลปกติ","ใบจุด","จุดบนผล","แอนแทรคโนส","แคงเคอร์","ผลเน่าดิพโพลเดีย","เพลี้ยแป้ง","พืชอื่นในสวนที่ใบคล้าย"])}
+<p class="sub" style="margin-top:8px">ไม่เจอโรคไหนก็ไม่เป็นไร จดว่า "ไม่พบ" ห้ามเดาชื่อโรคเพื่อให้ครบ</p>`,
+...[1,2,3,4,5,6].map((n) => `<h1>จดต้น แผ่นที่ ${n}</h1><p class="sub">วงคำที่ตรง วงได้หลายคำ ช่องโรคคือ "สงสัย" จนกว่าจะมีคนยืนยัน</p>${tree.repeat(4)}`),
+`<h1>ลองแอปในสวนจริง</h1><p class="sub">จดตามที่เกิดขึ้นจริง ผิดหรือพังยิ่งต้องจด</p>
+<h2>ลองคัดกรอง 8 ครั้ง ด้วยมือถือ</h2>
+${table([["ต้นที่",9],["เว็บหรือ LINE",14],["แอปตอบว่า",24],["เจ้าของสวนว่า",24],["รอกี่วินาที",12],["ปัญหาที่เจอ",17]],8)}
+<h2>เช็กตอนใช้</h2>${li(["เน็ตในแปลงมีกี่ขีด และค่ายอะไร ______________________","กลางแดดอ่านจอออกไหม","ปิดเน็ตแล้วเปิดเว็บ ยังเห็นคู่มือโรคไหม","ให้เจ้าของสวนลองใช้เองโดยไม่บอก แล้วดูว่าติดตรงไหน"])}
+<h2>เจ้าของสวนติดตรงไหน พูดว่าอะไร</h2><div class="grid"></div>`,
+`<h1>คุยกับเจ้าของสวน</h1><p class="sub">จดคำพูดของเขาตรงๆ ไม่ต้องสรุป ถ้าจะอัดเสียงให้ขอก่อน</p>
+${[["โรคหรือแมลงที่เจอบ่อยสุดคืออะไร เดือนไหน",""],["ตอนนี้ตรวจต้นยังไง บ่อยแค่ไหน ใช้เวลาเท่าไหร่",""],["พอเจอโรคแล้วทำอะไรต่อ ถามใคร",""],["เรียกต้นแต่ละต้นยังไง มีเลขหรือผังอยู่แล้วไหม",""],["ถ้ามีผังสวนในมือถือ จะใช้ไหม เพราะอะไร","ให้ดูหน้าตัวอย่างก่อนถาม ถ้าเปิดได้"],["ถ้ามีโดรนบินตรวจให้ คิดว่ายังไง กลัวอะไร",""],["อยากให้แอปทำอะไรที่ตอนนี้ยังทำไม่ได้",""]].map(([q, s]) => `<div class="q">${q}${s ? `<small>${s}</small>` : ""}</div>`).join("")}`,
+`<h1>วัดสวนและลอง GPS</h1>
+<div class="line"><span>จำนวนต้นทั้งหมด</span><span>จำนวนแถว</span><span>ปลูกเป็นแถวไหม</span></div>
+<h2>ระยะปลูกและขนาดต้น (เมตร)</h2>
+${table([["วัดอะไร",34],["ต้น 1",13],["ต้น 2",13],["ต้น 3",13],["ต้น 4",13],["ต้น 5",14]],0,["ห่างจากต้นข้างๆ ในแถว","ห่างจากแถวถัดไป","ความสูงต้น","ความกว้างพุ่ม"])}
+<h2>ลอง GPS มือถือ</h2><p class="sub">ยืนชิดต้น รอ 10 วินาที กดดูตำแหน่งในแอปแผนที่ แล้วแคปจอ กลับมาทำซ้ำต้นเดิมอีกรอบ</p>
+${table([["ต้นที่",14],["รอบ 1 พิกัด",30],["รอบ 2 พิกัด",30],["อยู่ใต้ร่มไหม",26]],5)}
+<h2>วาดผังสวนคร่าวๆ</h2><p class="sub">ใส่เลขต้น ทางเข้า แหล่งน้ำ และลูกศรชี้ทิศเหนือ</p><div class="grid"></div>`,
+`<h1>ก่อนกลับและคืนนั้น</h1><h2>ก่อนออกจากสวน</h2>${li(["เปิดดูรูปในกล้องว่าชัดและครบทุกต้นที่จด","ทุกต้นมีเลขไฟล์ และมีชื่อโรคที่มีคนยืนยันหรือเขียนว่าไม่รู้","ขอบคุณเจ้าของสวน และถามว่าติดต่อกลับได้ไหมถ้ามีคำถามเพิ่ม"])}
+<h2>คืนนั้นเลย ตอนยังจำได้</h2>${li(["คัดลอกรูปจากกล้องและมือถือลงคอม <b>อย่าเพิ่งลบในการ์ด</b>","ไม่เปลี่ยนชื่อไฟล์ ไม่แต่งรูป ไม่ครอป","เก็บสำเนาอีกชุดใน Drive หรือฮาร์ดดิสก์","ส่งออกใบนี้เป็น PDF เก็บไว้คู่กับรูป","บอก Claude ว่ารูปอยู่โฟลเดอร์ไหน ห้ามเอารูปไปเทรนก่อนแยกชุดทดสอบ"])}
+<h2>สามเรื่องที่เซอร์ไพรส์ที่สุดวันนี้</h2><div class="q">1.</div><div class="q">2.</div><div class="q">3.</div>
+<h2>เขียนอิสระ</h2><div class="grid" style="flex:2"></div>`];
+document.body.innerHTML = pages.map((p, i) => `<section>${p}<div class="foot">หน้า ${i + 1} จาก ${pages.length}</div></section>`).join("");
+</script>
+</html>

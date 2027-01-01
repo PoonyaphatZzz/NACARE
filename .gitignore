@@ -31,6 +31,7 @@ Dataset_Clean/**
 
 # ภาพดิบขนาดใหญ่และไฟล์ที่มีข้อมูลส่วนตัว (repo นี้เป็นสาธารณะ)
 Dataset_New*/**
+Dataset_Field*/
 !Dataset_New*/sources.csv
 report/*.docx
 report/*.pdf

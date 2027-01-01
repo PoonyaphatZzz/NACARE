@@ -124,8 +124,8 @@ def rise(field, n=132):
 
 def chase(field, n=96, speed=2.6 / 24):
     """บินตามหลังโดรนขณะถ่ายภาพผ่านแปลง; คืนทางเดินกล้อง เลนส์ และตำแหน่งโดรนทุกเฟรม"""
-    y = -0.35 * field.half[1]; z = float(field.z.mean()) + HEIGHT; x = -field.half[0] - 1 + speed * np.arange(n); t = np.arange(n) / 24; at = np.c_[x, y + 0.05 * np.sin(1.3 * t), z + 0.03 * np.sin(2.1 * t)]
-    return [(p + [-1.25 + 0.1 * k, -0.42 - 0.05 * k, 0.5], p + [1.6, 0.25, -0.42]) for p, k in zip(at, t)], 26, at
+    y = -0.6 * field.half[1]; z = float(field.z.mean()) + HEIGHT; x = -field.half[0] - 1 + speed * np.arange(n); t = np.arange(n) / 24; at = np.c_[x, y + 0.05 * np.sin(1.3 * t), z + 0.03 * np.sin(2.1 * t)]
+    return [(p + [-1.25 + 0.1 * k, -0.36 + 0.05 * k, 0.5], p + [1.6, 0.25, -0.42]) for p, k in zip(at, t)], 26, at
 
 
 if __name__ == "__main__":

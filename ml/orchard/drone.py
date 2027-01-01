@@ -111,8 +111,8 @@ def body():
 
 def walk(field, n=96, speed=0.9 / 24):
     """เดินเข้าไปในช่องแถวกลาง ระดับสายตา"""
-    lane = 0.0 if field.rows % 2 == 0 else field.gap[1] / 2; x = -field.half[0] - 1.5 + speed * np.arange(n); s = np.linspace(-1, 1, 9); z = field.ground(x[:, None] + s, 0 * x[:, None] + lane + 0.3 * s)["z"].mean(1); end = float(field.ground(np.array([field.half[0]]), np.array([lane]))["z"][0]) + 1.35
-    return [((a, lane - 0.3, b + 1.55), (field.half[0], lane, end)) for a, b in zip(x, z)], 24
+    lane = 0.0 if field.rows % 2 == 0 else field.gap[1] / 2; x = -field.half[0] - 1.5 + speed * np.arange(n); s = np.linspace(-1, 1, 9); z = field.ground(x[:, None] + s, 0 * x[:, None] + lane + 0.3 + 0.1 * s)["z"].mean(1); end = float(field.ground(np.array([field.half[0]]), np.array([lane]))["z"][0]) + 1.35
+    return [((a, lane + 0.3, b + 1.72), (field.half[0], lane, end)) for a, b in zip(x, z)], 24
 
 
 def chase(field, n=96, speed=2.6 / 24):

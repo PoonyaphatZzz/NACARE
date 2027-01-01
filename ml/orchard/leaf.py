@@ -1,7 +1,7 @@
 """ผิวใบน้อยหน่า 8 แบบ คำนวณเองทั้งหมดในหน่วยมิลลิเมตร ไม่ได้ใช้ภาพถ่าย
 เส้นแขนงข้างละ 8-15 เส้น https://plantbiodiversity.myspecies.info/taxonomy/term/26/descriptions
 แบบ 0-4 ใบปกติ, 5 ขอบเริ่มเหลือง, 6 ใบแก่เหลือง, 7 มีรอยแมลงกัด
-python ml/orchard/leaf.py โฟลเดอร์ [ความกว้างต่อใบเป็นพิกเซล]   (ใช้ numpy, scipy, Pillow)"""
+python ml/orchard/leaf.py โฟลเดอร์ [ความกว้างต่อใบเป็นพิกเซล] [sick]   (ใช้ numpy, scipy, Pillow) sick = ใบชุดเดิมแต่ใส่อาการใบจุด"""
 import sys
 from pathlib import Path
 
@@ -66,7 +66,7 @@ def cells(rng, P, size):
     return np.min(edge, axis=0).astype(np.float32), i[:, 0]
 
 
-def tile(kind, w, h):
+def tile(kind, w, h, sick=False):
     rng = np.random.default_rng(100 + kind); shape = (h, w); lerp = lambda A, B, m: A + (np.asarray(B) - A) * np.clip(m, 0, 1)[..., None]
     t = np.linspace(0, 1, h)[:, None] * np.ones((1, w)); c = np.linspace(-1, 1, w)[None] * np.ones((h, 1)); W = half_width(t); x, y = c * W, t * L
     P = np.c_[x.ravel(), y.ravel()]; rim = (1 - np.abs(c)) * W  # ระยะถึงขอบ มม.
@@ -124,6 +124,14 @@ def tile(kind, w, h):
             d = np.minimum(d, np.hypot(x - a * half_width(q), y - q * L) - r * (1 + 0.1 * small))
         d = np.where(dm < wm * 1.6, 9.0, d); cover = step(-0.03, 0.03, d)
         stain(np.exp(-np.clip(d, 0, None) / 0.35), [0.16, 0.09, 0.04], [0.2, 0.13, 0.07], [0.08, 0.035, 0.006]); stain(0.5 * np.exp(-np.clip(d, 0, None) / 1.3), [0.22, 0.24, 0.05], [0.25, 0.27, 0.12], [0.25, 0.23, 0.01])
+    if sick:  # ใบจุด: แผลน้ำตาลอมม่วงขอบหยักลามจากขอบหรือปลายใบ มีจุดกระจาย และเนื้อใบรอบแผลเหลือง
+        rng = np.random.default_rng(500 + kind); wide, tip, spots, pale = ((3, 0, 16, 0.1), (8, 0, 9, 0.2), (4, 0.24, 8, 0.3), (3, 0, 30, 0.6), (11, 0.3, 10, 0.5), (5, 0, 14, 0), (7, 0.2, 12, 0), (5, 0, 12, 0.2))[kind]
+        s = np.maximum(wide * (0.35 + 0.8 * noise(rng, shape, 24, 2)) - rim, (t - 1 + tip) * L - 0.12 * np.abs(x) if tip else -99)
+        for _ in range(spots):
+            q = rng.uniform(0.1, 0.95); s = np.maximum(s, rng.lognormal(0.45, 0.5) - np.hypot(x - rng.uniform(-0.9, 0.9) * half_width(q), y - q * L))
+        s += 1.2 * noise(rng, shape, 6, 5, 0.62) - 0.7 * sec; bare = 1 - 0.8 * mid; lesion = step(-0.2, 0.4, s) * bare; age = noise(rng, shape, 5, 4)
+        stain(np.clip(0.8 * step(-6, 0.5, s) + pale * (1 - np.exp(-np.minimum(ds, dm) / 2.5)), 0, 0.9) * bare, [0.30, 0.285, 0.035], [0.34, 0.345, 0.11], [0.40, 0.31, 0.008]); stain(lesion, [0.062, 0.031, 0.031], [0.13, 0.082, 0.075], [0.022, 0.007, 0.004])
+        stain(0.6 * lesion * step(0.2, 1.6, age) * step(1, 4, s), [0.19, 0.125, 0.11], [0.22, 0.155, 0.14], [0.03, 0.01, 0.006]); height -= 0.05 * lesion; rough += 0.22 * lesion
     return front, back, thru, height, cover, np.clip(rough, 0.2, 0.95)
 
 
@@ -131,9 +139,9 @@ def srgb(a):
     a = np.clip(a, 0, 1); return np.where(a <= 0.0031308, a * 12.92, 1.055 * a ** (1 / 2.4) - 0.055)
 
 
-def main(out, w=768):
+def main(out, w=768, sick=False):
     out = Path(out); out.mkdir(parents=True, exist_ok=True); h = w * 8 // 3
-    tiles = [tile(k, w, h) for k in range(COLS * ROWS)]
+    tiles = [tile(k, w, h, sick) for k in range(COLS * ROWS)]
     atlas = lambda i: np.vstack([np.hstack([tiles[r * COLS + k][i] for k in range(COLS)]) for r in range(ROWS)])[::-1]  # แถวแรกของภาพคือปลายบนของ UV
     byte = lambda a: (np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8)
     for i, name in enumerate(("front", "back", "through")):
@@ -145,4 +153,4 @@ def main(out, w=768):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 768)
+    main(sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 768, "sick" in sys.argv[3:])

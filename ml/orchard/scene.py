@@ -3,6 +3,7 @@ python ml/orchard/leaf.py SKIN และ python ml/orchard/sky.py SKIN ก่อ
 blender -b --factory-startup --python-exit-code 1 -P ml/orchard/scene.py -- --skin SKIN --out OUT
 ปรับสวนได้: --rows 6 --cols 8 --gap 4 4 (ระหว่างต้น ระหว่างแถว) --pattern grid|stagger|scatter --jitter --missing --relief --seed
 --clip survey rise walk chase = ภาพที่โดรนถ่ายรอบ 1 และเฟรมของคลิป (ทำต่อจากเฟรมที่มีอยู่แล้วได้), --frames 10 22 = แค่บางเฟรม --frames 0 200 65 = ทุก 65 เฟรม
+--clip visit low zoom = รอบ 2 (ต้องมี survey/trees.json จาก drone.py ก่อน), --sick 3-5 6-3 = ใส่ใบจุดให้ต้นเหล่านี้ (แถว-ต้น) ใช้ผิวใบจาก leaf.py SKIN/sick 768 sick
 --light = รุ่นเบาสำหรับเปิดหมุนดู, --blend-only = ประกอบไฟล์อย่างเดียว ไม่เรนเดอร์"""
 import argparse
 import json
@@ -32,7 +33,8 @@ ap.add_argument("--missing", type=float, default=0.0)
 ap.add_argument("--relief", type=float, default=3.0)
 ap.add_argument("--seed", type=int, default=1)
 ap.add_argument("--views", nargs="*", default=["1_drone", "2_walk", "3_top", "4_low", "5_ground"])
-ap.add_argument("--clip", nargs="*", default=[], choices=("survey", "rise", "walk", "chase"))
+ap.add_argument("--clip", nargs="*", default=[], choices=("survey", "rise", "walk", "chase", "visit", "low", "zoom"))
+ap.add_argument("--sick", nargs="*", default=[])
 ap.add_argument("--frames", type=int, nargs="+", default=[0, None])
 ap.add_argument("--clip-samples", type=int, default=64)
 ap.add_argument("--noise", type=float, default=0.02)
@@ -87,13 +89,18 @@ def both(name, leaf, bark, a, b):
 
 
 def orchard_trees(field):
-    lod = 4 if L else 1; mats, fruit = tree_materials(args.skin), fruit_material(); fruits = [make_mesh(f"fruit{k}", tree.fruit_mesh(k, 6 if L else 72), fruit) for k in range(4)]; kinds = []; home = group("ต้นน้อยหน่า")
+    lod = 4 if L else 1; mats, fruit = tree_materials(args.skin), fruit_material(); fruits = [make_mesh(f"fruit{k}", tree.fruit_mesh(k, 6 if L else 72), fruit) for k in range(4)]; kinds = {}; home = group("ต้นน้อยหน่า"); ill = np.isin([f"{r + 1}-{c + 1}" for r, c in zip(field.r, field.c)], args.sick); assert ill.sum() == len(args.sick), "ไม่มีต้นเลขนี้ในสวน"; spotted = tree_materials(args.skin / "sick")[:2] if args.sick else ()
     for k in range(len(O.KINDS)):
-        kinds.append(bpy.data.collections.new(f"ต้นแม่แบบ {k + 1}"))
-        if (field.kind == k).any():
-            add_tree(tree.build(*O.KINDS[k], fruits=26, lod=lod), mats, fruits, kinds[-1])
-    for r, c, (x, y), z, yaw, size, k in zip(field.r, field.c, field.xy, field.z, field.yaw, field.scale, field.kind):
-        ob = add(f"แถว {r + 1} ต้น {c + 1}", None, Matrix.LocRotScale(Vector((x, y, z)), Matrix.Rotation(yaw, 3, "Z"), Vector((size,) * 3)), home); ob.instance_type = "COLLECTION"; ob.instance_collection = kinds[k]; ob.empty_display_size = 0.3
+        kinds[k, False] = bpy.data.collections.new(f"ต้นแม่แบบ {k + 1}"); here = field.kind == k
+        if here.any():
+            tr = tree.build(*O.KINDS[k], fruits=26, lod=lod)
+        if (here & ~ill).any():
+            add_tree(tr, mats, fruits, kinds[k, False])
+        if (here & ill).any():  # ต้นทรงเดิมทุกใบ เปลี่ยนแค่ผิวของใบราวครึ่งหนึ่งที่เกาะกลุ่มกันเป็นกิ่งๆ
+            at = tr["frames"]["base"]; bad = np.random.default_rng(900 + k).random(len(at)) < 0.5 + 0.55 * O.noise(at[:, 0] / 0.55 + at[:, 2], at[:, 1] / 0.55, 900 + k); leaves = tr["leaves"]; kinds[k, True] = bpy.data.collections.new(f"ต้นแม่แบบ {k + 1} ใบจุด")
+            add_tree({**tr, "leaves": {**leaves, "torn": leaves["torn"] + 2 * np.repeat(bad, len(leaves["f"]) // len(at))}}, mats, fruits, kinds[k, True], spotted)
+    for r, c, (x, y), z, yaw, size, k, s in zip(field.r, field.c, field.xy, field.z, field.yaw, field.scale, field.kind, ill):
+        ob = add(f"แถว {r + 1} ต้น {c + 1}", None, Matrix.LocRotScale(Vector((x, y, z)), Matrix.Rotation(yaw, 3, "Z"), Vector((size,) * 3)), home); ob.instance_type = "COLLECTION"; ob.instance_collection = kinds[k, bool(s)]; ob.empty_display_size = 0.3
     return mats
 
 
@@ -132,13 +139,18 @@ def birds(field, n=7, frames=250, still=60):
     scene.frame_start, scene.frame_end = 1, frames; scene.frame_set(still)
 
 
+def spots_view(field):
+    """ใกล้ใบของต้นใบจุดต้นแรก จากด้านที่แดดส่อง"""
+    r, c = (int(v) - 1 for v in args.sick[0].split("-")); k = int(np.flatnonzero((field.r == r) & (field.c == c))[0]); p = np.array([*field.xy[k], field.z[k]]); return {"6_spots": (p + [0.55, -2.15, 2.2], p + [0.1, -1.0, 1.6], 50, 5.6)}
+
+
 def viewpoints(field):
     """มุมกล้องคิดจากขนาดสวน: โดรนเฉียงตามแนวแถว เดินในแถว โดรนรอบแรกมองดิ่ง โดรนรอบสองใกล้ต้น และพื้นใต้ต้น"""
     hx, hy = field.half; z = lambda x, y: float(field.ground(np.array([x]), np.array([y]))["z"][0]); at = lambda x, y, up: (x, y, z(x, y) + up); lane = 0.0 if field.rows % 2 == 0 else field.gap[1] / 2; far = max(hx, hy)
     row = field.rows - 1; mine = np.flatnonzero(field.r == row) if (field.r == row).any() else np.arange(len(field.xy)); t = mine[len(mine) // 3]; tx, ty = field.xy[t]; tz = field.z[t]; high = max((hx + 3.0) / np.tan(np.radians(27.2)), (hy + 5.0) / np.tan(np.radians(16.1)))
     under = mine[min(len(mine) - 1, len(mine) // 3 + 1)]; ux, uy = field.xy[under]; eye = np.array(at(-hx - 0.85 * far - 7, -0.25 * hy - 0.2 * far, 7 + 0.5 * far))
     return {"1_drone": (eye, eye + [0.943, 0.253, -0.216], 26), "2_walk": (at(-hx - 2.6, lane - 0.3, 1.6), at(hx, lane, 1.35), 24), "3_top": ((0, -0.01, high + float(field.z.mean())), (0, 0, 0), 35),
-            "4_low": ((tx - 2.3, ty - 3.1, tz + 2.7), (tx, ty, tz + 1.05), 30, 5.6), "5_ground": ((ux + 0.9, uy - 1.75, z(ux + 0.9, uy - 1.75) + 0.5), (ux - 0.1, uy + 0.2, field.z[under] + 0.12), 30, 7.1)}
+            **(spots_view(field) if args.sick else {}), "4_low": ((tx - 2.3, ty - 3.1, tz + 2.7), (tx, ty, tz + 1.05), 30, 5.6), "5_ground": ((ux + 0.9, uy - 1.75, z(ux + 0.9, uy - 1.75) + 0.5), (ux - 0.1, uy + 0.2, field.z[under] + 0.12), 30, 7.1)}
 
 
 def frames(folder, size, cams):
@@ -152,10 +164,10 @@ def frames(folder, size, cams):
 def clip(field, kinds):
     cam = scene.camera = camera("กล้องคลิป", (0, 0, 9), (0, 0, 0), 24); c = scene.cycles; c.adaptive_threshold = args.noise; c.denoising_use_gpu = True; solid, spin = drone.body(); blur = Nodes("ใบพัดหมุน"); look = blur.done(blur.new("ShaderNodeMixShader", {0: 0.5, 1: blur.new("ShaderNodeBsdfTransparent").outputs[0], 2: blur.new("ShaderNodeBsdfPrincipled", {"Base Color": blur.color(), "Roughness": 0.5}).outputs[0]})); craft = [add(name, make_mesh(name, m, mat)) for name, m, mat in (("โดรน", solid, painted()), ("ใบพัด", spin, look))]
 
-    def aim(eye, way, lens, frame=60, at=None):
+    def aim(eye, way, lens, frame=60, at=None, pose=(0, 0.1, 0)):  # ท่าเดิมคือก้มหัวเล็กน้อยตอนบินไปข้างหน้า
         scene.frame_set(frame); cam.location = eye; cam.rotation_euler = (0, 0, 0) if way is None else (Vector(way) - Vector(eye)).to_track_quat("-Z", "Y").to_euler(); cam.data.lens = lens
         for ob in craft:
-            ob.hide_render = at is None; ob.location = at if at is not None else (0, 0, 0); ob.rotation_euler = (0, 0.1, 0)  # ก้มหัวเล็กน้อยตอนบินไปข้างหน้า
+            ob.hide_render = at is None; ob.location = at if at is not None else (0, 0, 0); ob.rotation_euler = pose
     if "survey" in kinds:
         at = drone.waypoints(field.half + drone.EDGE); z = float(field.z.mean()) + drone.HEIGHT; (args.out / "survey").mkdir(exist_ok=True); frames("survey", drone.PHOTO, [(k, lambda p=p: aim((*p, z), None, drone.LENS)) for k, p in enumerate(at)])
         (args.out / "survey/poses.json").write_text(json.dumps({"height": drone.HEIGHT, "lens": drone.LENS, "bound": (field.half + drone.EDGE).tolist(), "photos": [{"file": f"{k:03d}.png", "at": p.tolist()} for k, p in enumerate(at)]}))
@@ -164,6 +176,14 @@ def clip(field, kinds):
             path, lens = getattr(drone, name)(field); frames(name, args.size, [(k, lambda k=k, p=p: aim(*p, lens, k + 1)) for k, p in enumerate(path)])
     if "chase" in kinds:
         path, lens, at = drone.chase(field); frames("chase", args.size, [(k, lambda k=k, p=p: aim(*p, lens, k + 1, at[k])) for k, p in enumerate(path)])
+    if {"visit", "low", "zoom"} & set(kinds):
+        t = json.loads((args.out / "survey/trees.json").read_text()); order, at = drone.stops(np.array(t["xy"]), np.array(t["row"]), field); tag = [f"{t['row'][k] + 1}-{t['col'][k] + 1}" for k in order]; photo = lambda p: lambda: aim(p, p + [0, drone.SIDE, drone.AIM - drone.LOW], drone.LENS); first = tag.index(args.sick[0]) if args.sick else 1
+        if "visit" in kinds:
+            frames("visit", drone.PHOTO, [(k, photo(p)) for k, p in enumerate(at)]); (args.out / "visit/sick.json").write_text(json.dumps(args.sick))
+        if "zoom" in kinds:  # ภาพเดียวกับที่โดรนถ่ายต้นใบจุดต้นแรก ที่ความละเอียด 12 ล้านพิกเซล
+            frames("zoom", (4000, 3000), [(first, photo(at[first]))])
+        if "low" in kinds:
+            path, lens, way, roll = drone.low(at[first - 1:first + 2]); frames("low", args.size, [(k, lambda k=k, p=p: aim(*p, lens, k + 1, way[k], (roll[k], 0, np.pi / 2))) for k, p in enumerate(path)])
 
 
 start(); field = O.Field(args.rows, args.cols, args.gap, args.pattern, args.jitter, args.missing, args.relief, args.seed); daylight(args.skin); mats = orchard_trees(field); floor(field, mats[0]); around(field); birds(field)

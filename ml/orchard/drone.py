@@ -1,6 +1,7 @@
-"""โดรนรอบ 1 ในสวนจำลอง: บินสูงไปกลับเหนือแปลง หาต้นจากภาพที่ถ่ายได้ แล้วใส่เลขแถว-ต้นให้ตรงกับผังในมือถือ
+"""โดรนในสวนจำลอง รอบ 1: บินสูงไปกลับเหนือแปลง หาต้นจากภาพที่ถ่ายได้ แล้วใส่เลขแถว-ต้นให้ตรงกับผังในมือถือ
+รอบ 2: บินต่ำตามผังของรอบ 1 จอดถ่ายทีละต้น ทุกภาพติดเลขแถว-ต้น (ไม่ได้ให้ AI คัดกรองโรคจากภาพจำลอง)
 ตัวหาต้นอ่านแค่ภาพกับ poses.json (ตำแหน่งกล้องและขอบแปลงที่ผู้ใช้กำหนด) ไม่รู้จำนวนต้นและตำแหน่งที่ปลูก คำเฉลยใช้เฉพาะตอนให้คะแนน
-ข้อจำกัด: ตำแหน่งโดรนในสวนจำลองแม่นเป๊ะ ไม่มีลม และแถวต้องขนานกับแนวบิน
+ข้อจำกัด: ตำแหน่งโดรนในสวนจำลองแม่นเป๊ะ ไม่มีลม แถวต้องขนานกับแนวบิน และไม่ได้จำลองการชนกิ่ง
 ทดสอบ: python ml/orchard/drone.py        หาต้นจากภาพ: python ml/orchard/drone.py โฟลเดอร์ภาพ [--rows 6 --cols 8 ... ค่าเดียวกับ scene.py]"""
 import argparse
 import json
@@ -11,6 +12,7 @@ import numpy as np
 HEIGHT, LENS, PHOTO = 16.0, 24.0, (1600, 1200)  # สูงจากดินเฉลี่ย (ม.), เลนส์ (มม. เทียบฟูลเฟรม), ขนาดภาพ
 CROWN, EDGE = 1.6, 2.0  # ความสูงของพุ่มที่ใช้แปลงพิกเซลเป็นเมตร และระยะเผื่อนอกต้นริมสุดของขอบแปลง
 CELL = 0.08  # ม. ต่อช่องตอนหาต้น
+LOW, SIDE, AIM = 4.9, 3.0, 1.5  # รอบ 2: สูงจากดินใต้โดรน, ห่างแนวลำต้นไปทางใต้, ความสูงบนต้นที่เล็งกล้อง (ม.); ต่ำสุดที่ต้นใหญ่สุดยังเต็มภาพเมื่อผังคลาด 0.5 ม.
 
 
 def waypoints(bound, overlap=0.6):
@@ -90,6 +92,45 @@ def grade(xy, row, col, field):
     return {"ต้นจริง": len(field.xy), "เจอ": len(pair), "พลาด": len(field.xy) - len(pair), "นับเกิน": len(xy) - len(pair), "เลขถูก": int(right), "คลาดเคลื่อนเฉลี่ย_ม": round(float(np.mean(e)), 2) if e else None, "คลาดเคลื่อนมากสุด_ม": round(float(max(e)), 2) if e else None}
 
 
+# ---------- รอบ 2: บินต่ำตามผัง ถ่ายทีละต้น
+def stops(xy, row, field):
+    """ลำดับต้น (ไปกลับทีละแถว) และจุดจอดเหนือช่องว่างทางใต้ของแถว หันกล้องเข้าหาต้น; วางแผนจากผังรอบ 1 เท่านั้น
+    ยกเว้นความสูง: ผังไม่มีความสูงดิน จึงสมมุติว่าโดรนมีเซนเซอร์วัดระยะถึงดินใต้ตัวเอง"""
+    order = np.concatenate([k[np.argsort(xy[k, 0] * (-1) ** i)] for i, k in enumerate(np.flatnonzero(row == r) for r in np.unique(row))]); p = xy[order] - [0, SIDE]
+    return order, np.c_[p, field.ground(*p.T)["z"] + LOW]
+
+
+def flown(p, field):
+    """ระยะบินตามจุด p ที่ระดับ LOW เหนือดิน (ม.) ไม่รวมขึ้นลง"""
+    q = np.vstack([np.linspace(a, b, max(int(np.hypot(*(b - a)) / 0.25), 1), endpoint=False) for a, b in zip(p[:-1, :2], p[1:, :2])] + [p[-1:, :2]]); return float(np.linalg.norm(np.diff(np.c_[q, field.ground(*q.T)["z"]], axis=0), axis=1).sum())
+
+
+def framed(eye, p):
+    """จุด p อยู่ห่างกลางภาพเท่าไร (1 = ขอบภาพ) เมื่อโดรนจอดที่ eye แล้วมองไปทางเหนือเฉียงลง"""
+    d = p - eye; a, b = np.array([SIDE, LOW - AIM]) / np.hypot(SIDE, LOW - AIM); far = d[..., 1] * a - d[..., 2] * b; far = np.where(far > 0.3, far, 1e-9)
+    return np.abs(np.stack([d[..., 0], (d[..., 1] * b + d[..., 2] * a) * PHOTO[0] / PHOTO[1]], -1)) / far[..., None] * LENS / 18
+
+
+def crowns(field):
+    """จุดกลางพุ่ม ยอด และรอบพุ่มของต้นจริงทุกต้น (ต้น, 14 จุด, xyz)"""
+    from orchard import KINDS
+    size = np.array(KINDS)[field.kind, 1:] * field.scale[:, None]; w = np.arange(12) * np.pi / 6; rim = np.c_[np.cos(w), np.sin(w)]; mid = np.c_[field.xy, field.z + size[:, 0] * 0.55]
+    return np.concatenate([mid[:, None], (mid + np.c_[0 * size, size[:, 0] * 0.45])[:, None], mid[:, None] + np.concatenate([rim * size[:, 1:, None] / 2, np.zeros((len(mid), 12, 1))], 2)], 1)
+
+
+def grade_low(order, at, row, col, field, off=0.0):
+    """ต้นจริงที่อยู่กลางภาพที่สุดต้องเป็นต้นเดียวกับเลขที่ติดภาพ และเห็นเต็มพุ่ม; off = โดรนจอดเพี้ยนไปจากแผนเท่าไร"""
+    f = framed((at + off)[:, None, None], crowns(field)[None]); own = np.hypot(*f[:, :, 0].transpose(2, 0, 1)).argmin(1); right = (row[order] == field.r[own]) & (col[order] == field.c[own]); whole = (f[np.arange(len(own)), own] < 1).all((1, 2))
+    return {"ต้นจริง": len(field.xy), "ภาพ": len(order), "ต้นที่ได้ภาพเต็มพุ่มและเลขถูก": len(np.unique(own[right & whole])), "ภาพเลขผิด": int((~right).sum()), "แวะซ้ำหรือแวะเปล่า": len(order) - len(np.unique(own))}
+
+
+def sweep(field):
+    """ระยะบินถ้าไม่มีผัง: กวาดทั้งแปลงที่ความสูงและกล้องเดียวกัน แนวบินห่างที่สุดที่ต้นใหญ่ตรงไหนก็ยังเห็นเต็มพุ่ม; ให้เปรียบว่าถ่ายได้ถี่ไม่จำกัดและไม่ต้องบินเลยต้นริมเกินครึ่งเมตร"""
+    from types import SimpleNamespace
+    dy = np.arange(-2, 2, 0.02); big = crowns(SimpleNamespace(kind=np.array([2]), scale=np.ones(1), xy=np.zeros((1, 2)), z=np.zeros(1))); ok = (framed(np.c_[0 * dy, dy - SIDE, 0 * dy + LOW][:, None, None], big[None]) < 1).all((1, 2, 3)); hx, hy = field.half + 0.5
+    n = int(np.ceil(2 * hy / np.ptp(dy[ok]))); y = hy * (2 * (np.arange(n) + 0.5) / n - 1) - SIDE; return flown(np.array([(x, b) for i, b in enumerate(y) for x in (-hx, hx)[::(-1) ** i]]), field), n
+
+
 # ---------- โดรน และทางเดินกล้องของคลิป
 def rounded(at, size, p, col, rough):
     from tree import cube_sphere
@@ -128,6 +169,14 @@ def chase(field, n=96, speed=2.6 / 24):
     return [(p + [-1.25 + 0.1 * k, -0.36 + 0.05 * k, 0.5], p + [1.6, 0.25, -0.42]) for p, k in zip(at, t)], 26, at
 
 
+def low(at, n=132):
+    """รอบ 2: ลดระดับลงข้างต้นแรกของ at จอดถ่าย แล้วเลื่อนข้างไปอีกสองต้น; คืนทางเดินกล้อง เลนส์ ตำแหน่งและมุมเอียงโดรนทุกเฟรม"""
+    def go(a, b):
+        t = np.clip((np.arange(n) / 24 - a) / (b - a), 0, 1)[:, None]; return t * t * (3 - 2 * t)
+    p = at[0] + [0, 0, 5] * (1 - go(-0.6, 1.7)) + (at[1] - at[0]) * go(2.2, 3.8) + (at[2] - at[1]) * go(4.5, 6.1); soft = np.stack([np.convolve(np.pad(v, 9, "edge"), np.ones(19) / 19, "valid") for v in p.T], 1)  # กล้องตามช้ากว่าโดรนเล็กน้อย
+    return [(q + [1.5, -1.5, 0.7], q + [-0.8, 2.4, -1.5]) for q in soft], 26, p, 0.035 * 24 * np.gradient(p[:, 0])
+
+
 if __name__ == "__main__":
     import sys
     sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -135,7 +184,12 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(); ap.add_argument("photos", type=Path, nargs="?"); ap.add_argument("--rows", type=int, default=6); ap.add_argument("--cols", type=int, default=8); ap.add_argument("--gap", type=float, nargs=2, default=[4.0, 4.0]); ap.add_argument("--pattern", default="grid"); ap.add_argument("--missing", type=float, default=0.0); ap.add_argument("--seed", type=int, default=1); a = ap.parse_args()
     if a.photos:
         poses = json.loads((a.photos / "poses.json").read_text()); xy, shot, seen = find_trees([a.photos / p["file"] for p in poses["photos"]], poses); row, col = number(xy)
-        score = grade(xy, row, col, Field(a.rows, a.cols, a.gap, a.pattern, missing=a.missing, seed=a.seed)); (a.photos / "trees.json").write_text(json.dumps({"xy": xy.tolist(), "row": row.tolist(), "col": col.tolist(), "shot": shot.tolist(), "score": score}, ensure_ascii=False)); print("คะแนนที่จุดเขียว", np.sort(seen[:, 2]).round(3)); print(json.dumps(score, ensure_ascii=False)); raise SystemExit
+        field = Field(a.rows, a.cols, a.gap, a.pattern, missing=a.missing, seed=a.seed); score = grade(xy, row, col, field); (a.photos / "trees.json").write_text(json.dumps({"xy": xy.tolist(), "row": row.tolist(), "col": col.tolist(), "shot": shot.tolist(), "score": score}, ensure_ascii=False)); print("คะแนนที่จุดเขียว", np.sort(seen[:, 2]).round(3)); print(json.dumps(score, ensure_ascii=False))
+        order, at = stops(xy, row, field); plan = {"order": order.tolist(), "at": at.tolist(), "score": grade_low(order, at, row, col, field), "ระยะ_ม": {"รอบ 1": round(float(np.hypot(*np.diff([p["at"] for p in poses["photos"]], axis=0).T).sum())), "รอบ 2": round(flown(at, field)), "กวาดทั้งแปลง": round(sweep(field)[0])}}; plan["จอดคลาด"] = {}
+        for s in (0.5, 1.0, 1.5):  # โดรนจริงจอดไม่ตรงจุด จึงวัดด้วยว่าคลาดกี่เมตร (ส่วนเบี่ยงเบนของแต่ละแกน) แล้วเริ่มติดเลขผิดต้น
+            g = [grade_low(order, at, row, col, field, np.c_[np.random.default_rng(i).normal(0, s, (len(order), 2)), 0 * order]) for i in range(200)]; plan["จอดคลาด"][s] = {"ใช้ได้": round(float(np.mean([q["ต้นที่ได้ภาพเต็มพุ่มและเลขถูก"] for q in g])) / len(field.xy), 3), "เลขผิด": round(float(np.mean([q["ภาพเลขผิด"] for q in g])) / len(order), 3)}
+        (a.photos / "visit.json").write_text(json.dumps(plan, ensure_ascii=False)); print("รอบ 2", json.dumps({k: v for k, v in plan.items() if k not in ("order", "at")}, ensure_ascii=False))
+        raise SystemExit
     rng = np.random.default_rng(0)
     for kw in ({}, {"missing": 0.25, "seed": 4}, {"pattern": "stagger", "missing": 0.1}, {"rows": 20, "cols": 25, "gap": (3, 3)}, {"rows": 3, "cols": 5, "gap": (3, 5)}):  # เลขต้องไม่เลื่อนเมื่อต้นหาย แม้ตำแหน่งคลาด
         F = Field(**kw); o = rng.permutation(len(F.xy)); xy = F.xy[o] + rng.normal(0, 0.12, F.xy.shape); s = grade(xy, *number(xy), F); assert s["เลขถูก"] == s["เจอ"] == len(F.xy), (kw, s)
@@ -147,6 +201,10 @@ if __name__ == "__main__":
         for i, at in enumerate(W):
             x, y = np.meshgrid(*ground_xy((300, 400), at, LENS, HEIGHT - CROWN)); im = np.full((300, 400, 3), (150, 130, 90.0)) + rng.normal(0, 12, (300, 400, 3)); im[(np.sin(x) * np.sin(1.3 * y)) > patchy] = (120, 130, 70); im[F.near(x, y) < 1.3] = (60, 110, 40); Image.fromarray(im.clip(0, 255).astype(np.uint8)).save(f"{tmp}/{i}.png"); poses["photos"].append({"file": f"{i}.png", "at": at.tolist()})
         xy, _, _ = find_trees([f"{tmp}/{p['file']}" for p in poses["photos"]], poses); s = grade(xy, *number(xy), F); assert s["เลขถูก"] == len(F.xy) and s["นับเกิน"] == 0, s
+    order, at = stops(xy, number(xy)[0], F); s2 = grade_low(order, at, *number(xy), F); assert s2["ภาพเลขผิด"] == 0 and s2["ต้นที่ได้ภาพเต็มพุ่มและเลขถูก"] >= 0.9 * len(F.xy) and sorted(order) == list(range(len(xy))), s2  # ผังจากภาพสมมุติใช้วางเส้นทางรอบ 2 ได้
+    assert framed(at[0], at[0] + [0, SIDE, AIM - LOW]).max() < 1e-9 and np.linalg.norm(at[:, None] - crowns(F).reshape(-1, 3)[None], axis=2).min() > 1.5
+    bad = at.copy(); bad[3] += [4, 0, 0]; assert grade_low(order, bad, *number(xy), F)["ภาพเลขผิด"] == 1  # จอดผิดต้นต้องนับว่าเลขผิด
+    path, _, way, roll = low(np.array([[4.0, -13, 5], [0, -13, 5.2], [-4, -13, 5]])); assert len(path) == len(way) == len(roll) == 132 and np.isfinite(way).all() and np.linalg.norm(np.diff(way, axis=0), axis=1).max() * 24 < 6
     for m in body():
         assert np.isfinite(m["v"]).all() and m["f"].max() == len(m["v"]) - 1 and np.ptp(m["v"], 0).max() < 0.6
     assert len(walk(F)[0]) == 96 and len(chase(F)[2]) == 96 and all(e[2] > F.ground(*np.array(e[:2])[:, None])["z"][0] + 1.3 for e, _ in rise(F)[0]); print("ผ่าน | จุดถ่ายภาพ", len(W), "|", json.dumps(s, ensure_ascii=False))

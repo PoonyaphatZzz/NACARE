@@ -42,9 +42,9 @@ def add(name, data, matrix=None, home=None):
     return ob
 
 
-def add_tree(tr, mats, fruit_meshes, home=None):
-    """วางกิ่ง ใบ ก้านใบ และผลของต้นหนึ่งต้นจาก tree.build"""
-    leaf, torn, petiole, bark = mats; obs = [add("กิ่ง", make_mesh("wood", tr["wood"], bark), home=home), add("ใบ", make_mesh("leaves", tr["leaves"], leaf, torn), home=home), add("ก้านใบ", make_mesh("petioles", tr["petioles"], petiole), home=home)]
+def add_tree(tr, mats, fruit_meshes, home=None, more=()):
+    """วางกิ่ง ใบ ก้านใบ และผลของต้นหนึ่งต้นจาก tree.build; more = วัสดุใบเพิ่มที่ช่อง torn ชี้ไปถึง"""
+    leaf, torn, petiole, bark = mats; obs = [add("กิ่ง", make_mesh("wood", tr["wood"], bark), home=home), add("ใบ", make_mesh("leaves", tr["leaves"], leaf, torn, *more), home=home), add("ก้านใบ", make_mesh("petioles", tr["petioles"], petiole), home=home)]
     for c, m, k in tr["fruits"]:
         M = np.eye(4); M[:3, :3] = m; M[:3, 3] = c; obs.append(add("ผล", fruit_meshes[k], Matrix(M.tolist()), home))
     return obs

@@ -115,6 +115,13 @@ def walk(field, n=96, speed=0.9 / 24):
     return [((a, lane + 0.3, b + 1.72), (field.half[0], lane, end)) for a, b in zip(x, z)], 24
 
 
+def rise(field, n=132):
+    """ลอยขึ้นจากข้างต้นริมแปลงจนเห็นทั้งสวน จบที่มุมเดียวกับภาพ 1_drone"""
+    hx, hy = field.half; far = max(hx, hy); z = lambda x, y: float(field.ground(np.array([x]), np.array([y]))["z"][0]); a = np.array([-hx - 3.4, -0.6, 0]); b = np.array([-hx - 0.85 * far - 7, -0.25 * hy - 0.2 * far, 0]); a[2], b[2] = z(*a[:2]) + 1.5, z(*b[:2]) + 7 + 0.5 * far
+    t = np.clip(np.arange(n) / (n - 1) * 1.06 - 0.03, 0, 1)[:, None]; t = t * t * (3 - 2 * t); look = np.array([0.99, 0.12, -0.02]) * (1 - t) + np.array([0.943, 0.253, -0.216]) * t; eye = a + (b - a) * np.c_[t ** 1.25, t, t]
+    return list(zip(eye, eye + look)), 26
+
+
 def chase(field, n=96, speed=2.6 / 24):
     """บินตามหลังโดรนขณะถ่ายภาพผ่านแปลง; คืนทางเดินกล้อง เลนส์ และตำแหน่งโดรนทุกเฟรม"""
     y = -0.35 * field.half[1]; z = float(field.z.mean()) + HEIGHT; x = -field.half[0] - 1 + speed * np.arange(n); t = np.arange(n) / 24; at = np.c_[x, y + 0.05 * np.sin(1.3 * t), z + 0.03 * np.sin(2.1 * t)]
@@ -142,4 +149,4 @@ if __name__ == "__main__":
         xy, _, _ = find_trees([f"{tmp}/{p['file']}" for p in poses["photos"]], poses); s = grade(xy, *number(xy), F); assert s["เลขถูก"] == len(F.xy) and s["นับเกิน"] == 0, s
     for m in body():
         assert np.isfinite(m["v"]).all() and m["f"].max() == len(m["v"]) - 1 and np.ptp(m["v"], 0).max() < 0.6
-    assert len(walk(F)[0]) == 96 and len(chase(F)[2]) == 96; print("ผ่าน | จุดถ่ายภาพ", len(W), "|", json.dumps(s, ensure_ascii=False))
+    assert len(walk(F)[0]) == 96 and len(chase(F)[2]) == 96 and all(e[2] > F.ground(*np.array(e[:2])[:, None])["z"][0] + 1.3 for e, _ in rise(F)[0]); print("ผ่าน | จุดถ่ายภาพ", len(W), "|", json.dumps(s, ensure_ascii=False))

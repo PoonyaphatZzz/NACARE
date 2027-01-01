@@ -2,7 +2,7 @@
 python ml/orchard/leaf.py SKIN และ python ml/orchard/sky.py SKIN ก่อน แล้ว
 blender -b --factory-startup --python-exit-code 1 -P ml/orchard/scene.py -- --skin SKIN --out OUT
 ปรับสวนได้: --rows 6 --cols 8 --gap 4 4 (ระหว่างต้น ระหว่างแถว) --pattern grid|stagger|scatter --jitter --missing --relief --seed
---clip survey walk chase = ภาพที่โดรนถ่ายรอบ 1 และเฟรมของคลิป (ทำต่อจากเฟรมที่มีอยู่แล้วได้), --frames 10 22 = แค่บางเฟรม
+--clip survey rise walk chase = ภาพที่โดรนถ่ายรอบ 1 และเฟรมของคลิป (ทำต่อจากเฟรมที่มีอยู่แล้วได้), --frames 10 22 = แค่บางเฟรม
 --light = รุ่นเบาสำหรับเปิดหมุนดู, --blend-only = ประกอบไฟล์อย่างเดียว ไม่เรนเดอร์"""
 import argparse
 import json
@@ -32,7 +32,7 @@ ap.add_argument("--missing", type=float, default=0.0)
 ap.add_argument("--relief", type=float, default=3.0)
 ap.add_argument("--seed", type=int, default=1)
 ap.add_argument("--views", nargs="*", default=["1_drone", "2_walk", "3_top", "4_low", "5_ground"])
-ap.add_argument("--clip", nargs="*", default=[], choices=("survey", "walk", "chase"))
+ap.add_argument("--clip", nargs="*", default=[], choices=("survey", "rise", "walk", "chase"))
 ap.add_argument("--frames", type=int, nargs=2, default=[0, 10 ** 6])
 ap.add_argument("--clip-samples", type=int, default=64)
 ap.add_argument("--noise", type=float, default=0.02)
@@ -159,8 +159,9 @@ def clip(field, kinds):
     if "survey" in kinds:
         at = drone.waypoints(field.half + drone.EDGE); z = float(field.z.mean()) + drone.HEIGHT; (args.out / "survey").mkdir(exist_ok=True); frames("survey", drone.PHOTO, [(k, lambda p=p: aim((*p, z), None, drone.LENS)) for k, p in enumerate(at)])
         (args.out / "survey/poses.json").write_text(json.dumps({"height": drone.HEIGHT, "lens": drone.LENS, "bound": (field.half + drone.EDGE).tolist(), "photos": [{"file": f"{k:03d}.png", "at": p.tolist()} for k, p in enumerate(at)]}))
-    if "walk" in kinds:
-        path, lens = drone.walk(field); frames("walk", args.size, [(k, lambda k=k, p=p: aim(*p, lens, k + 1)) for k, p in enumerate(path)])
+    for name in ("rise", "walk"):
+        if name in kinds:
+            path, lens = getattr(drone, name)(field); frames(name, args.size, [(k, lambda k=k, p=p: aim(*p, lens, k + 1)) for k, p in enumerate(path)])
     if "chase" in kinds:
         path, lens, at = drone.chase(field); frames("chase", args.size, [(k, lambda k=k, p=p: aim(*p, lens, k + 1, at[k])) for k, p in enumerate(path)])
 

@@ -103,7 +103,7 @@ def survey(m, per=12):
 
 def scenes(out, skin):
     m = Map(out / "survey"); flat = out / "_map.png"; m.frame(len(m.shots), None, len(m.trees["xy"]), plain=True).crop((50, 92, 50 + m.size[0], 92 + m.size[1])).resize((m.size[0] * 2, m.size[1] * 2), Image.LANCZOS).save(flat)
-    yield "ทั้งสวน", still(out / "1_drone.png", 4.2, (0.5, 0.5, 1.0), (0.48, 0.56, 1.25), "สวนน้อยหน่าจำลอง 48 ต้น", "สร้างด้วยคอมพิวเตอร์ทั้งหมดใน Blender")
+    yield "ทั้งสวน", moving(out / "rise", "สวนน้อยหน่าจำลอง 48 ต้น", "สร้างด้วยคอมพิวเตอร์ทั้งหมดใน Blender")
     yield "เดิน", moving(out / "walk", "เดินเข้าไปในแถว")
     yield "ใบ", still(out / "tree1_2_leaf.png", 3.4, (0.5, 0.5, 1.0), (0.5, 0.48, 1.35), "ใบ", "มีเส้นใบนูน ความมัน และสีต่างกันแต่ละใบ")
     yield "ย้อนแสง", still(out / "tree1_3_backlit.png", 3.0, (0.5, 0.48, 1.35), (0.5, 0.5, 1.05), "แสงแดดลอดผ่านใบ")

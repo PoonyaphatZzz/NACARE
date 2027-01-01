@@ -2,9 +2,12 @@
 python ml/orchard/leaf.py SKIN และ python ml/orchard/sky.py SKIN ก่อน แล้ว
 blender -b --factory-startup --python-exit-code 1 -P ml/orchard/scene.py -- --skin SKIN --out OUT
 ปรับสวนได้: --rows 6 --cols 8 --gap 4 4 (ระหว่างต้น ระหว่างแถว) --pattern grid|stagger|scatter --jitter --missing --relief --seed
+--clip survey walk chase = ภาพที่โดรนถ่ายรอบ 1 และเฟรมของคลิป (ทำต่อจากเฟรมที่มีอยู่แล้วได้), --frames 10 22 = แค่บางเฟรม
 --light = รุ่นเบาสำหรับเปิดหมุนดู, --blend-only = ประกอบไฟล์อย่างเดียว ไม่เรนเดอร์"""
 import argparse
+import json
 import sys
+import time
 from pathlib import Path
 
 import bpy
@@ -12,9 +15,10 @@ import numpy as np
 from mathutils import Matrix, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import drone
 import orchard as O
 import tree
-from kit import Nodes, add, add_tree, camera, daylight, fruit_material, make_mesh, pick_device, save, scene, shoot, soil_material, start, tree_materials
+from kit import Nodes, add, add_tree, camera, daylight, fruit_material, make_mesh, meter, pick_device, render, save, scene, shoot, soil_material, start, tree_materials
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--skin", type=Path, required=True)
@@ -27,7 +31,11 @@ ap.add_argument("--jitter", type=float, default=0.12)
 ap.add_argument("--missing", type=float, default=0.0)
 ap.add_argument("--relief", type=float, default=3.0)
 ap.add_argument("--seed", type=int, default=1)
-ap.add_argument("--views", nargs="+", default=["1_drone", "2_walk", "3_top", "4_low", "5_ground"])
+ap.add_argument("--views", nargs="*", default=["1_drone", "2_walk", "3_top", "4_low", "5_ground"])
+ap.add_argument("--clip", nargs="*", default=[], choices=("survey", "walk", "chase"))
+ap.add_argument("--frames", type=int, nargs=2, default=[0, 10 ** 6])
+ap.add_argument("--clip-samples", type=int, default=64)
+ap.add_argument("--noise", type=float, default=0.02)
 ap.add_argument("--samples", type=int, default=256)
 ap.add_argument("--size", type=int, nargs=2, default=[1920, 1080])
 ap.add_argument("--light", action="store_true")
@@ -133,6 +141,30 @@ def viewpoints(field):
             "4_low": ((tx - 2.3, ty - 3.1, tz + 2.7), (tx, ty, tz + 1.05), 30, 5.6), "5_ground": ((ux + 0.9, uy - 1.75, z(ux + 0.9, uy - 1.75) + 0.5), (ux - 0.1, uy + 0.2, field.z[under] + 0.12), 30, 7.1)}
 
 
+def frames(folder, size, cams):
+    """เรนเดอร์ภาพชุดด้วยความสว่างเดียวกันทั้งชุด ภาพจึงไม่กะพริบ; cams = [(เลขเฟรม, คำสั่งจัดฉากก่อนถ่าย)]"""
+    out = args.out / folder; out.mkdir(exist_ok=True); cams[len(cams) // 2][1](); meter(out, size); todo = [(k, ready) for k, ready in cams[args.frames[0]:args.frames[1]] if not (out / f"{k:03d}.png").exists()]; t = time.time()
+    for n, (k, ready) in enumerate(todo):
+        ready(); sec = render(out / "_now.png", size, args.clip_samples); (out / "_now.png").rename(out / f"{k:03d}.png")  # เปลี่ยนชื่อเมื่อเขียนเสร็จ เฟรมที่ค้างครึ่งทางจึงไม่ถูกนับว่าเสร็จ
+        print(f"[{folder}] {k:03d} {sec:.1f} วินาที เหลืออีก {(time.time() - t) / (n + 1) * (len(todo) - n - 1) / 60:.0f} นาที", flush=True)
+
+
+def clip(field, kinds):
+    cam = scene.camera = camera("กล้องคลิป", (0, 0, 9), (0, 0, 0), 24); c = scene.cycles; c.adaptive_threshold = args.noise; c.denoising_use_gpu = True; solid, spin = drone.body(); blur = Nodes("ใบพัดหมุน"); look = blur.done(blur.new("ShaderNodeMixShader", {0: 0.3, 1: blur.new("ShaderNodeBsdfTransparent").outputs[0], 2: blur.new("ShaderNodeBsdfPrincipled", {"Base Color": blur.color(), "Roughness": 0.5}).outputs[0]})); craft = [add(name, make_mesh(name, m, mat)) for name, m, mat in (("โดรน", solid, painted()), ("ใบพัด", spin, look))]
+
+    def aim(eye, way, lens, frame=60, at=None):
+        scene.frame_set(frame); cam.location = eye; cam.rotation_euler = (0, 0, 0) if way is None else (Vector(way) - Vector(eye)).to_track_quat("-Z", "Y").to_euler(); cam.data.lens = lens
+        for ob in craft:
+            ob.hide_render = at is None; ob.location = at if at is not None else (0, 0, 0); ob.rotation_euler = (0, 0.1, 0)  # ก้มหัวเล็กน้อยตอนบินไปข้างหน้า
+    if "survey" in kinds:
+        at = drone.waypoints(field.half + drone.EDGE); z = float(field.z.mean()) + drone.HEIGHT; (args.out / "survey").mkdir(exist_ok=True); frames("survey", drone.PHOTO, [(k, lambda p=p: aim((*p, z), None, drone.LENS)) for k, p in enumerate(at)])
+        (args.out / "survey/poses.json").write_text(json.dumps({"height": drone.HEIGHT, "lens": drone.LENS, "bound": (field.half + drone.EDGE).tolist(), "photos": [{"file": f"{k:03d}.png", "at": p.tolist()} for k, p in enumerate(at)]}))
+    if "walk" in kinds:
+        path, lens = drone.walk(field); frames("walk", args.size, [(k, lambda k=k, p=p: aim(*p, lens, k + 1)) for k, p in enumerate(path)])
+    if "chase" in kinds:
+        path, lens, at = drone.chase(field); frames("chase", args.size, [(k, lambda k=k, p=p: aim(*p, lens, k + 1, at[k])) for k, p in enumerate(path)])
+
+
 start(); field = O.Field(args.rows, args.cols, args.gap, args.pattern, args.jitter, args.missing, args.relief, args.seed); daylight(args.skin); mats = orchard_trees(field); floor(field, mats[0]); around(field); birds(field)
 views = viewpoints(field); cams = group("กล้อง"); shots = {}
 for name, view in views.items():
@@ -146,6 +178,8 @@ if not args.blend_only:
     pick_device(args.out)
     for name in args.views:
         scene.camera = shots[name]; shoot(args.out, name, args.size, args.samples)
+    if args.clip:
+        clip(field, args.clip)
 if L:
     e = scene.eevee; e.taa_samples = 8; e.shadow_pool_size = "1024"; e.use_raytracing = True; e.ray_tracing_options.trace_max_roughness = 0  # เงาในพุ่มแบบเร็ว ไม่มีแล้วใบซีด
     save(args.out / "orchard.blend", args.size, shots["1_drone"])

@@ -247,14 +247,18 @@ def camera(name, eye, target, lens, fstop=None):
     return cam
 
 
-def shoot(out, name, size, samples):
+def meter(out, size):
     """วัดความสว่างจากภาพเล็กก่อน แล้วปรับให้พอดี เหมือนกล้องวัดแสงเอง"""
     scene.view_settings.exposure = 0.0; w, h = 128, round(128 * size[1] / size[0])
     for _ in range(3):
         render(out / "_test.png", (w, h), 12); img = bpy.data.images.load(str(out / "_test.png")); px = np.empty(w * h * 4, np.float32)
         img.pixels.foreach_get(px); bpy.data.images.remove(img); level = px.reshape(-1, 4)[:, :3].mean()
         scene.view_settings.exposure += float(np.clip(np.log2(0.43 / max(level, 0.01)) * 1.4, -3, 3))
-    sec = render(out / f"{name}.png", size, samples); (out / "_test.png").unlink(missing_ok=True)
+    (out / "_test.png").unlink(missing_ok=True)
+
+
+def shoot(out, name, size, samples):
+    meter(out, size); sec = render(out / f"{name}.png", size, samples)
     print(f"[ภาพ] {name} {sec:.0f} วินาที แสง {scene.view_settings.exposure:+.1f}", flush=True)
 
 

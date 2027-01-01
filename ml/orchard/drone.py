@@ -65,8 +65,8 @@ def find_trees(photos, poses):
 
 
 def split(v):
-    """เส้นแบ่งต้นไม้กับหย่อมหญ้า: จุดที่แยกคะแนนเป็นสองกลุ่มได้ชัดที่สุด (Otsu)"""
-    s = np.sort(v); n = np.arange(1, len(s)); lo = np.cumsum(s)[:-1] / n; hi = (s.sum() - np.cumsum(s)[:-1]) / (len(s) - n); k = np.argmax(n * (len(s) - n) * (hi - lo) ** 2); return (s[k] + s[k + 1]) / 2
+    """เส้นแบ่งต้นไม้กับหย่อมหญ้า: ครึ่งหนึ่งของคะแนนพุ่มที่เด่นๆ ในสวนเดียวกัน จึงไม่ตัดต้นทิ้งเมื่อทุกพุ่มเด่นพอกัน"""
+    return 0.5 * np.median(np.sort(v)[-max(len(v) // 3, 1):])
 
 
 # ---------- ใส่เลข
@@ -135,10 +135,10 @@ if __name__ == "__main__":
     F = Field(); W = waypoints(F.half + EDGE); foot = (HEIGHT - CROWN) * 36 / LENS / 2 * np.array([1, 0.75]); gap = np.abs(F.xy[:, None] - W[None]); assert (gap < 0.6 * foot).all(2).any(1).all() and len(W) < 40
     import tempfile
     from PIL import Image
-    with tempfile.TemporaryDirectory() as tmp:  # ภาพสมมุติ: พื้นฟาง หย่อมหญ้า และพุ่มเขียวที่ตำแหน่งจริง ต้องเจอครบทั้งสายภาพ -> พิกัด -> เลข
-        F = Field(missing=0.15, seed=2); poses = {"height": HEIGHT, "lens": LENS, "bound": (F.half + EDGE).tolist(), "photos": []}
+    for patchy in (0.7, 2.0):  # ภาพสมมุติ: พื้นฟาง มีหรือไม่มีหย่อมหญ้า และพุ่มเขียวที่ตำแหน่งจริง ต้องเจอครบทั้งสายภาพ -> พิกัด -> เลข
+        tmp = tempfile.mkdtemp(); F = Field(missing=0.15, seed=2); poses = {"height": HEIGHT, "lens": LENS, "bound": (F.half + EDGE).tolist(), "photos": []}
         for i, at in enumerate(W):
-            x, y = np.meshgrid(*ground_xy((300, 400), at, LENS, HEIGHT - CROWN)); im = np.full((300, 400, 3), (150, 130, 90.0)) + rng.normal(0, 12, (300, 400, 3)); im[(np.sin(x) * np.sin(1.3 * y)) > 0.7] = (120, 130, 70); im[F.near(x, y) < 1.3] = (60, 110, 40); Image.fromarray(im.clip(0, 255).astype(np.uint8)).save(f"{tmp}/{i}.png"); poses["photos"].append({"file": f"{i}.png", "at": at.tolist()})
+            x, y = np.meshgrid(*ground_xy((300, 400), at, LENS, HEIGHT - CROWN)); im = np.full((300, 400, 3), (150, 130, 90.0)) + rng.normal(0, 12, (300, 400, 3)); im[(np.sin(x) * np.sin(1.3 * y)) > patchy] = (120, 130, 70); im[F.near(x, y) < 1.3] = (60, 110, 40); Image.fromarray(im.clip(0, 255).astype(np.uint8)).save(f"{tmp}/{i}.png"); poses["photos"].append({"file": f"{i}.png", "at": at.tolist()})
         xy, _, _ = find_trees([f"{tmp}/{p['file']}" for p in poses["photos"]], poses); s = grade(xy, *number(xy), F); assert s["เลขถูก"] == len(F.xy) and s["นับเกิน"] == 0, s
     for m in body():
         assert np.isfinite(m["v"]).all() and m["f"].max() == len(m["v"]) - 1 and np.ptp(m["v"], 0).max() < 0.6

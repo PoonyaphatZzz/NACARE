@@ -123,7 +123,7 @@ def main():
     ap = argparse.ArgumentParser(); ap.add_argument("out", type=Path); ap.add_argument("skin", type=Path); ap.add_argument("font"); ap.add_argument("movie", type=Path); ap.add_argument("--stills", type=Path); a = ap.parse_args(); FONT = a.font
     if a.stills:
         a.stills.mkdir(parents=True, exist_ok=True)
-    pipe = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-crf", "18", "-preset", "slow", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(a.movie)], stdin=subprocess.PIPE); last, total = Image.new("RGB", (W, H)), 0
+    pipe = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-crf", "18", "-maxrate", "12M", "-bufsize", "24M", "-preset", "slow", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(a.movie)], stdin=subprocess.PIPE); last, total = Image.new("RGB", (W, H)), 0
     for name, part in scenes(a.out, a.skin):
         before, n = last, 0
         for n, im in enumerate(part, 1):

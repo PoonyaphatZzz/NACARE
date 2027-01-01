@@ -12,7 +12,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 W, H, FPS, FADE = 1920, 1080, 24, 9
 BADGE = "สวนจำลอง ไม่ใช่ภาพถ่ายจริง"
-SPOT = (0.5, 0.5)  # จุดที่ซูมเข้าไปดูใบจุดในภาพของโดรน (0-1)
+SPOT = (0.49, 0.43)  # จุดที่ซูมเข้าไปดูใบจุดในภาพของโดรน (0-1)
 INK, GREEN, PAPER, RED, BROWN, GREY = (18, 34, 23), (46, 125, 50), (246, 244, 236), (190, 40, 30), (150, 74, 20), (80, 92, 82)
 
 
@@ -136,7 +136,7 @@ def scenes(out, skin, also):
     yield "ผัง", survey(m)
     plan = [json.loads((p / "visit.json").read_text()) for p in (out / "survey", *also)]; near = next((out / "zoom").glob("[0-9]*.png")); k = plan[0]["order"][int(near.stem)]
     yield "บินต่ำ", moving(out / "low", "โดรนรอบ 2", "บินต่ำราว 5 เมตร จอดถ่ายทีละต้นตามผังรอบ 1")
-    yield "ใบจุด", still(near, 4.0, (0.5, 0.5, 1.0), (*SPOT, 4.0), f"ภาพจากโดรน แถว {m.trees['row'][k] + 1} ต้น {m.trees['col'][k] + 1}", "ใบจุดนี้ทีมใส่ไว้เองเพื่อทดลอง ไม่ใช่ผลจาก AI")
+    yield "ใบจุด", still(near, 4.0, (0.5, 0.5, 1.0), (*SPOT, 2.8), f"ภาพจากโดรน แถว {m.trees['row'][k] + 1} ต้น {m.trees['col'][k] + 1}", "ใบจุดนี้ทีมใส่ไว้เองเพื่อทดลอง ไม่ใช่ผลจาก AI")
     yield "แวะ", visit(m, out / "visit", plan[0], plan[1:])
     yield "วิธี1", still(skin / "leaf_front.png", 2.8, (0.5, 0.24, 1.0), (0.5, 0.3, 1.0), "วิธีทำ 1  ปั้นใบ", "เขียนโค้ดวาดเส้นใบและผิวใบ 8 แบบ โดยดูภาพใบจริงเทียบ")
     yield "วิธี2", still(out / "tree1_1_whole.png", 3.0, (0.5, 0.5, 1.0), (0.5, 0.47, 1.12), "วิธีทำ 2  ประกอบเป็นต้น", "แตกกิ่งแบบสุ่ม แล้วใส่ใบกับผลตามกิ่ง")
